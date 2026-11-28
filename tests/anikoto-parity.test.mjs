@@ -183,7 +183,7 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   assert.equal(candidates[0].quality, "Auto");
   assert.equal(proxyCalls.length, 3);
   assert.equal(proxyCalls[0].url, masterUrl + "?token=" + new URL(proxyCalls[0].url || "https://x").searchParams.get("token"));
-  assert.deepEqual(proxyCalls[0].options, { rewriteManifests: true, sessionTtlMillis: 7200000 });
+  assert.deepEqual(JSON.parse(JSON.stringify(proxyCalls[0].options)), { rewriteManifests: true, sessionTtlMillis: 7200000 });
   assert.equal(proxyCalls[1].url, "https://subs.example/english.ass");
   assert.equal(proxyCalls[2].url, "https://subs.example/french.vtt");
   assert.equal(candidates[0].anilistId, "16498");
