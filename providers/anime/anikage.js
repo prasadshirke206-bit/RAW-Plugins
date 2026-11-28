@@ -11,6 +11,7 @@ var ANIKAGE_PROXY = "https://og.bakayaro.live";
 var ANIKAGE_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
   "Accept": "application/json, text/plain, */*",
+  "Origin": ANIKAGE_SITE,
   "Referer": ANIKAGE_SITE + "/"
 };
 // Kotlin Anikage uses rateLimit(3). Schedule request starts at no more than 3/sec.
