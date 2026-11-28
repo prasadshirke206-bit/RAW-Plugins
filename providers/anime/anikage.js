@@ -156,9 +156,21 @@ async function akNativeHls(url, label, lang, subtitles, headers, stripMode) {
       options: options
     }) || "");
     if (!/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(localUrl)) return [];
+    var nativeSubtitles = (subtitles || []).map(function (track) {
+      if (!track || !/^https:\/\//i.test(String(track.url || ""))) return null;
+      try {
+        var subtitleUrl = String(host.createAnimeMediaProxy({
+          url: track.url,
+          headers: headers || ANIKAGE_HEADERS,
+          options: {}
+        }) || "");
+        if (!/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(subtitleUrl)) return null;
+        return { url: subtitleUrl, lang: track.lang || "Subtitle" };
+      } catch (_) { return null; }
+    }).filter(Boolean);
     var title = String(label || "Anikage stream");
     return [{ name: title, title: title, url: localUrl, quality: "Auto", type: "m3u8", provider: ANIKAGE_ID,
-      language: lang || undefined, headers: {}, subtitles: subtitles || [] }];
+      language: lang || undefined, headers: {}, subtitles: nativeSubtitles }];
   } catch (error) {
     console.log("[Anikage] native HLS proxy failed: " + String(error && error.message || error));
     return [];
