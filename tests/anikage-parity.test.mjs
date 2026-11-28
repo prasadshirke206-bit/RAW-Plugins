@@ -66,7 +66,7 @@ function baseRequests(url, options, calls) {
     return response([{ number: 1, title: "Episode 1" }]);
   }
   if (String(url) === "https://anikage.cc/api/media/anime/parity-fixture/episodes/1/servers") {
-    return response({ servers: [{ id: "koto", subTypes: ["sub"] }] });
+    return response({ servers: [{ id: "server-record-koto", providerId: "koto", subTypes: ["sub"] }] });
   }
   if (String(url) === "https://anikage.cc") {
     return response('<script>window.config = {"PUBLIC_PROXY_URL":"https://edge.example/proxy/"};</script>', 200, "text/html");
@@ -80,7 +80,7 @@ test("Anikage uses the live Kotlin PUBLIC_PROXY_URL for token streams and captio
     const value = String(url);
     if (value === "https://anikage.cc/api/media/anime/parity-fixture/episodes/1/servers") {
       calls.push({ url: value, options: options || {} });
-      return response({ servers: [{ id: "koto", subTypes: [] }] });
+      return response({ servers: [{ id: "server-record-koto", providerId: "koto", subTypes: [] }] });
     }
     const fixed = baseRequests(url, options, calls);
     if (fixed) return fixed;
@@ -128,7 +128,7 @@ test("Anikage uses the live Kotlin PUBLIC_PROXY_URL for token streams and captio
 test("Anikage honors Kotlin embedOptions labels and resolves VibePlayer direct HLS", async () => {
   const calls = [];
   const embedUrl = "https://vibe.example/embed/episode-1?sub=https%3A%2F%2Fsubs.example%2Fen.vtt";
-  const { getStreams } = loadProvider(async (url, options) => {
+  const { getStreams, proxyCalls } = loadProvider(async (url, options) => {
     const fixed = baseRequests(url, options, calls);
     if (fixed) return fixed;
 
@@ -162,8 +162,42 @@ test("Anikage honors Kotlin embedOptions labels and resolves VibePlayer direct H
   assert.equal(candidates[0].quality, "Auto");
   assert.match(candidates[0].title, /E-Koto/);
   assert.equal(candidates[0].language, "sub");
-  assert.equal(candidates[0].subtitles[0].url, "https://subs.example/en.vtt");
+  assert.equal(candidates[0].subtitles.length, 1);
+  assert.match(candidates[0].subtitles[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
+  assert.equal(proxyCalls.length, 2);
+  assert.equal(proxyCalls[0].url, "https://cdn.example/master.m3u8");
+  assert.equal(proxyCalls[1].url, "https://subs.example/en.vtt");
   assert.ok(calls.some((call) => call.url === embedUrl));
+});
+
+test("Anikage Neko HLS uses the provider-scoped fake-PNG native transform", async () => {
+  const calls = [];
+  const { getStreams, proxyCalls } = loadProvider(async (url, options) => {
+    const fixed = baseRequests(url, options, calls);
+    if (fixed) return fixed;
+    const value = String(url);
+    if (value.includes("/sources?provider=neko&lang=sub")) {
+      calls.push({ url: value, options: options || {} });
+      return response({
+        sources: [{ url: "neko-token", isM3U8: true, quality: "Auto", server: "Neko" }],
+        subtitles: []
+      });
+    }
+    if (value === "https://edge.example/proxy/m3u8/neko-token") {
+      calls.push({ url: value, options: options || {} });
+      return response("#EXTM3U\n#EXT-X-TARGETDURATION:8\nsegment-1.ts", 200, "application/vnd.apple.mpegurl");
+    }
+    throw new Error("Unexpected Anikage Neko request: " + value);
+  });
+  const candidates = await getStreams("16498", "anime", 1, 1, requestContext());
+  assert.equal(candidates.length, 1);
+  assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
+  assert.equal(proxyCalls.length, 1);
+  assert.equal(proxyCalls[0].url, "https://edge.example/proxy/m3u8/neko-token");
+  assert.deepEqual(proxyCalls[0].options, {
+    rewriteManifests: true,
+    stripMode: "anikage-png"
+  });
 });
 
 test("Anikage fails closed for UniversalExtractor-only embeds instead of returning the page", async () => {
@@ -195,7 +229,7 @@ test("Anikage treats an empty server subTypes list as both sub and dub, like Kot
     const value = String(url);
     if (value === "https://anikage.cc/api/media/anime/parity-fixture/episodes/1/servers") {
       calls.push({ url: value, options: options || {} });
-      return response({ servers: [{ id: "koto", subTypes: [] }] });
+      return response({ servers: [{ id: "server-record-koto", providerId: "koto", subTypes: [] }] });
     }
     const fixed = baseRequests(url, options, calls);
     if (fixed) return fixed;
