@@ -24,12 +24,22 @@ function response(body, options = {}) {
 function loadProvider(fetchImpl) {
   const calls = [];
   const logs = [];
+  const proxyCalls = [];
+  let proxyId = 0;
   const sandbox = {
     module: { exports: {} },
     console: { log(...args) { logs.push(args.join(" ")); }, warn() {}, error() {} },
     fetch: async (url, init = {}) => {
       calls.push({ url: String(url), init });
       return fetchImpl(String(url), init);
+    },
+    RAW_HOST: {
+      createAnimeMediaProxy(request) {
+        proxyCalls.push(request);
+        proxyId += 1;
+        const id = proxyId.toString(16).padStart(32, "0");
+        return "http://127.0.0.1:8765/raw-anime/" + id + "?u=" + encodeURIComponent(request.url);
+      }
     },
     crypto: webcrypto,
     TextEncoder,
@@ -53,13 +63,13 @@ function loadProvider(fetchImpl) {
   };
   const context = vm.createContext(sandbox);
   vm.runInContext(providerSource, context, { filename, timeout: 5000 });
-  return { getStreams: context.module.exports.getStreams, calls, logs, context };
+  return { getStreams: context.module.exports.getStreams, calls, logs, proxyCalls, context };
 }
 
-async function encryptMegaFile(fileUrl) {
+async function encryptMegaFile(fileUrl, keyText = "i?LMTAx0Q6,:}50U", ivText = "W0;27ToaUpl_P%'c") {
   const keyBytes = new Uint8Array(32);
-  keyBytes.set(new TextEncoder().encode("i?LMTAx0Q6,:}50U"));
-  const iv = new TextEncoder().encode("W0;27ToaUpl_P%'c");
+  keyBytes.set(new TextEncoder().encode(keyText));
+  const iv = new TextEncoder().encode(ivText);
   const key = await webcrypto.subtle.importKey("raw", keyBytes, { name: "AES-CBC" }, false, ["encrypt"]);
   const encrypted = await webcrypto.subtle.encrypt(
     { name: "AES-CBC", iv },
@@ -98,7 +108,7 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   const secondPathKey = "abcdef0123456789abcdef0123456789";
   const masterUrl = "https://cdn.example/" + firstPathKey + "/" + secondPathKey + "/master.m3u8";
   const encrypted = await encryptMegaFile(masterUrl);
-  const { getStreams, calls: providerCalls, logs: providerLogs } = loadProvider(async (url, init) => {
+  const { getStreams, calls: providerCalls, logs: providerLogs, proxyCalls } = loadProvider(async (url, init) => {
     const value = String(url);
     if (value === "https://anikototv.bz/watch/test-anime") {
       return response('<div data-id="site-id-123"></div>', { url: value });
@@ -151,15 +161,18 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   });
 
   assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].url, "https://cdn.example/" + firstPathKey + "/" + secondPathKey + "/1080.m3u8");
-  assert.equal(candidates[0].quality, "1080p");
+  assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\/[0-9a-f]{32}\?u=/);
+  assert.equal(candidates[0].quality, "Auto");
+  assert.equal(proxyCalls.length, 3);
+  assert.equal(proxyCalls[0].url, masterUrl + "?token=" + new URL(proxyCalls[0].url || "https://x").searchParams.get("token"));
+  assert.deepEqual(proxyCalls[0].options, { rewriteManifests: true, sessionTtlMillis: 7200000 });
+  assert.equal(proxyCalls[1].url, "https://subs.example/english.ass");
+  assert.equal(proxyCalls[2].url, "https://subs.example/french.vtt");
   assert.equal(candidates[0].anilistId, "16498");
   assert.equal(candidates[0].episodeNumber, 1);
   assert.equal(candidates[0].subtitles.length, 2);
-  assert.deepEqual(Array.from(candidates[0].subtitles.map((track) => track.url)), [
-    "https://subs.example/english.ass",
-    "https://subs.example/french.vtt"
-  ]);
+  assert.equal(candidates[0].subtitles.length, 2);
+  assert.ok(candidates[0].subtitles.every((track) => /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//.test(track.url)));
   assert.equal(candidates[0].internalData, "https://subs.example/thumbnails.vtt");
   assert.deepEqual(Array.from(candidates[0].timestamps.map((item) => item.name)), ["Intro", "Outro"]);
 
@@ -172,8 +185,8 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   const sourcesCall = providerCalls.find((call) => call.url.includes("/stream/getSources?"));
   assert.ok(sourcesCall, JSON.stringify({ calls: providerCalls.map((call) => call.url), logs: providerLogs }, null, 2));
   const sourcesUrl = new URL(sourcesCall.url);
-  assert.equal(sourcesUrl.searchParams.get("id"), "media-id-token");
-  assert.equal(sourcesUrl.searchParams.get("st"), "other");
+  assert.deepEqual(sourcesUrl.searchParams.getAll("id"), ["media-id-token", "media-id-token"]);
+  assert.equal(sourcesUrl.searchParams.get("st"), null);
   assert.equal(sourcesUrl.searchParams.get("s"), "fixture-session");
   assert.equal(sourcesCall.init.headers.Referer, embedUrl);
 
