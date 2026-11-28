@@ -191,6 +191,8 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   assert.equal(candidates[0].subtitles.length, 2);
   assert.equal(candidates[0].subtitles.length, 2);
   assert.ok(candidates[0].subtitles.every((track) => /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//.test(track.url)));
+  assert.equal(candidates[0].subtitles[0].format, "ass");
+  assert.equal(candidates[0].subtitles[1].format, "vtt");
   assert.equal(candidates[0].internalData, "https://subs.example/thumbnails.vtt");
   assert.deepEqual(Array.from(candidates[0].timestamps.map((item) => item.name)), ["Intro", "Outro"]);
 
@@ -287,6 +289,7 @@ test("Anikoto delegates unknown hosters to RAW native WebView with exact AniList
   assert.equal(candidates[0].anilistId, "16498");
   assert.equal(candidates[0].episodeNumber, 1);
   assert.equal(candidates[0].subtitles.length, 1);
+  assert.equal(candidates[0].subtitles[0].format, "vtt");
   assert.ok(calls.some((call) => call.url === embedUrl));
 });
 
