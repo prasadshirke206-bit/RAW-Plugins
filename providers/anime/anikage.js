@@ -141,6 +141,12 @@ async function akNativeHls(url, label, lang, subtitles, headers, stripMode) {
     return [];
   }
   try {
+    // Validate the provider's observed response before it is offered to MPV.
+    var manifestBody = await (await akFetch(url, { headers: headers || ANIKAGE_HEADERS }, 10000)).text();
+    if (manifestBody.replace(/^\uFEFF/, "").trimStart().indexOf("#EXTM3U") !== 0) {
+      console.log("[Anikage] source URL did not return an HLS playlist");
+      return [];
+    }
     var options = { rewriteManifests: true };
     if (stripMode) options.stripMode = stripMode;
     var localUrl = String(host.createAnimeMediaProxy({
