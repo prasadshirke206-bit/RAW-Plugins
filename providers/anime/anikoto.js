@@ -103,9 +103,37 @@ function koMapperDisplayName(key) {
   if (normalized === "animepahe") return "Kiwi-Stream";
   return String(key || "");
 }
+function koIsOwnedMediaProxy(url) {
+  return /^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(String(url || ""));
+}
 function koCandidate(url, title, quality, type, lang, headers, subtitles) {
-  if (!url || !/^https:\/\//i.test(url)) return null;
+  if (!url || (!/^https:\/\//i.test(url) && !koIsOwnedMediaProxy(url))) return null;
   return { name: "Anikoto | " + title, title: title, url: url, quality: quality || "Auto", type: type || "m3u8", provider: ANIKOTO_ID, language: lang || undefined, headers: headers || ANIKOTO_HEADERS, subtitles: subtitles || [] };
+}
+function koNativeMediaProxy(url, headers, options) {
+  var host = typeof globalThis !== "undefined" ? globalThis.RAW_HOST : null;
+  if (!host || typeof host.createAnimeMediaProxy !== "function") {
+    throw new Error("RAW native Anikoto media-proxy capability is unavailable");
+  }
+  var localUrl = String(host.createAnimeMediaProxy({
+    url: String(url || ""),
+    headers: headers || ANIKOTO_HEADERS,
+    options: options || {}
+  }) || "");
+  if (!koIsOwnedMediaProxy(localUrl)) throw new Error("RAW native media proxy returned an invalid session URL");
+  return localUrl;
+}
+function koProxySubtitleTracks(tracks, headers) {
+  return (tracks || []).filter(function (track) {
+    return track && /^https:\/\//i.test(String(track.url || ""));
+  }).map(function (track) {
+    try {
+      return { url: koNativeMediaProxy(track.url, headers, {}), lang: track.lang || "Subtitle" };
+    } catch (error) {
+      console.log("[Anikoto] subtitle proxy skipped: " + String(error && error.message || error));
+      return null;
+    }
+  }).filter(Boolean);
 }
 function koQuality(h) { var n = Number(h || 0); if (n >= 2160) return "2160p"; if (n >= 1440) return "1440p"; if (n >= 1080) return "1080p"; if (n >= 720) return "720p"; if (n >= 480) return "480p"; if (n >= 360) return "360p"; if (n >= 240) return "240p"; if (n >= 144) return "144p"; return "Auto"; }
 function koB64Bytes(value) { var encoded = String(value || "").replace(/-/g, "+").replace(/_/g, "/"); while (encoded.length % 4) encoded += "="; var raw = atob(encoded); var bytes = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i); return bytes; }
@@ -119,19 +147,22 @@ async function koDecryptMega(enc) {
   } catch (_) { return ""; }
 }
 async function koHls(url, title, lang, headers, subtitles) {
-  var body = await (await koFetch(url, { headers: headers }, 10000)).text();
-  if (body.indexOf("#EXTM3U") < 0) return [];
-  if (body.indexOf("#EXT-X-MEDIA:TYPE=AUDIO") >= 0) { var master = koCandidate(url, title, "Auto", "m3u8", lang, headers, subtitles); return master ? [master] : []; }
-  var lines = body.split(/\r?\n/), out = [];
-  for (var i = 0; i < lines.length; i++) {
-    if (lines[i].indexOf("#EXT-X-STREAM-INF:") !== 0) continue;
-    var h = (lines[i].match(/RESOLUTION=\d+x(\d+)/i) || [,""])[1], next = "";
-    for (var j = i + 1; j < lines.length; j++) { var line = lines[j].trim(); if (line && line.charAt(0) !== "#") { next = line; break; } }
-    if (!next) continue;
-    var c = koCandidate(koAbs(url, next), title, koQuality(h), "m3u8", lang, headers, subtitles); if (c) out.push(c);
+  if (!/^https:\/\//i.test(String(url || ""))) return [];
+  try {
+    // The Kotlin source routes HLS through PlaylistUtils/M3U8 integration. RAW's
+    // native session proxy rewrites master/media playlists, key and subtitle URI
+    // references and carries the provider's required upstream headers to MPV.
+    var localUrl = koNativeMediaProxy(url, headers || ANIKOTO_HEADERS, {
+      rewriteManifests: true,
+      sessionTtlMillis: 7200000
+    });
+    var localSubtitles = koProxySubtitleTracks(subtitles || [], headers || ANIKOTO_HEADERS);
+    var candidate = koCandidate(localUrl, title, "Auto", "m3u8", lang, {}, localSubtitles);
+    return candidate ? [candidate] : [];
+  } catch (error) {
+    console.log("[Anikoto] native HLS proxy failed: " + String(error && error.message || error));
+    return [];
   }
-  if (!out.length) { var plain = koCandidate(url, title, "Auto", "m3u8", lang, headers, subtitles); if (plain) out.push(plain); }
-  return out;
 }
 function koBase64UrlNoPad(bytes) {
   return koBase64Url(bytes).replace(/=+$/g, "");
@@ -182,12 +213,14 @@ async function koMegaPlay(embedUrl, label, lang, siteBase) {
     "Referer": base + "/"
   });
   var html = await (await koFetch(embedUrl, { headers: pageHeaders }, 10000)).text();
-  var id = (html.match(/data-id=["']([^"']+)["']/i) || html.match(/File\s+(\d+)/i) || [, ""])[1];
+  var id = (html.match(/data-id=["']([^"']+)["']/i) || html.match(/<title>\s*File\s+(\d+)/i) || [, ""])[1];
   if (!id) return [];
   var embed = new URL(embedUrl);
   var getSources = new URL(embed.origin + "/stream/getSources");
-  getSources.searchParams.set("id", id);
-  getSources.searchParams.set("st", "other");
+  // Match the native hoster contract used elsewhere in the Kotlin sources:
+  // duplicated id parameters, without the unsupported st=other override.
+  getSources.searchParams.append("id", id);
+  getSources.searchParams.append("id", id);
   var sParam = embed.searchParams.get("s");
   if (sParam) getSources.searchParams.set("s", sParam);
   var apiHeaders = Object.assign({}, ANIKOTO_HEADERS, {
