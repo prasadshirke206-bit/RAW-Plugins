@@ -173,9 +173,13 @@ test("Anikage honors Kotlin embedOptions labels and resolves VibePlayer direct H
 test("Anikage Neko HLS uses the provider-scoped fake-PNG native transform", async () => {
   const calls = [];
   const { getStreams, proxyCalls } = loadProvider(async (url, options) => {
+    const value = String(url);
+    if (value === "https://anikage.cc/api/media/anime/parity-fixture/episodes/1/servers") {
+      calls.push({ url: value, options: options || {} });
+      return response({ servers: [{ id: "server-record-neko", providerId: "neko", subTypes: ["sub"] }] });
+    }
     const fixed = baseRequests(url, options, calls);
     if (fixed) return fixed;
-    const value = String(url);
     if (value.includes("/sources?provider=neko&lang=sub")) {
       calls.push({ url: value, options: options || {} });
       return response({
