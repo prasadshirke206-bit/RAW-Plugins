@@ -210,6 +210,25 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   assert.equal(signaturePart, expectedSignature);
 });
 
+test("Anikoto refreshes rotated MegaPlay AES key and IV from newclient.min.js and retries once", async () => {
+  const rotatedKey = "rotateAesKey1234";
+  const rotatedIv = "RotateIV12345678";
+  const targetFile = "https://cdn.example/" + "1".repeat(32) + "/" + "2".repeat(32) + "/master.m3u8";
+  const encrypted = await encryptMegaFile(targetFile, rotatedKey, rotatedIv);
+  const script = 'e.pick(["trustAesKey","TRUST_AES_KEY"],"' + rotatedKey + '");' +
+    'e.pick(["trustAesIv","TRUST_AES_IV"],"' + rotatedIv + '");';
+  const { context, calls } = loadProvider(async (url) => {
+    if (url === "https://megaplay.buzz/lib/newclient.min.js") {
+      return response(script, { url });
+    }
+    throw new Error("Unexpected MegaPlay key refresh request: " + url);
+  });
+
+  const resolved = await context.koDecryptMega(encrypted, "https://megaplay.buzz");
+  assert.equal(resolved, targetFile);
+  assert.ok(calls.some((call) => call.url === "https://megaplay.buzz/lib/newclient.min.js"));
+});
+
 test("Anikoto does not append a redundant HMAC token to a source that already has one", async () => {
   const { context } = loadProvider(async () => response(""));
   const existing = "https://cdn.example/" + "1".repeat(32) + "/" + "2".repeat(32) + "/master.m3u8?token=already-present";
