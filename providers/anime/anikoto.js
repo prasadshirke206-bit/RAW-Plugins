@@ -137,14 +137,41 @@ function koProxySubtitleTracks(tracks, headers) {
 }
 function koQuality(h) { var n = Number(h || 0); if (n >= 2160) return "2160p"; if (n >= 1440) return "1440p"; if (n >= 1080) return "1080p"; if (n >= 720) return "720p"; if (n >= 480) return "480p"; if (n >= 360) return "360p"; if (n >= 240) return "240p"; if (n >= 144) return "144p"; return "Auto"; }
 function koB64Bytes(value) { var encoded = String(value || "").replace(/-/g, "+").replace(/_/g, "/"); while (encoded.length % 4) encoded += "="; var raw = atob(encoded); var bytes = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i); return bytes; }
-async function koDecryptMega(enc) {
+async function koDecryptMegaOnce(enc) {
   if (!enc || typeof crypto === "undefined" || !crypto.subtle || typeof TextEncoder === "undefined") return "";
   try {
-    var keyBytes = new Uint8Array(32); keyBytes.set(new TextEncoder().encode(ANIKOTO_MEGA_KEY));
+    var keyBytes = new Uint8Array(32);
+    keyBytes.set(new TextEncoder().encode(ANIKOTO_MEGA_KEY));
     var key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-CBC" }, false, ["decrypt"]);
     var plain = await crypto.subtle.decrypt({ name: "AES-CBC", iv: new TextEncoder().encode(ANIKOTO_MEGA_IV) }, key, koB64Bytes(enc));
-    var parsed = JSON.parse(new TextDecoder().decode(plain)); return parsed && parsed.file || "";
+    var parsed = JSON.parse(new TextDecoder().decode(plain));
+    return parsed && parsed.file || "";
   } catch (_) { return ""; }
+}
+async function koRefreshMegaKeyMaterial(embedOrigin) {
+  try {
+    var scriptUrl = String(embedOrigin || "https://megaplay.buzz").replace(/\/+$/, "") + "/lib/newclient.min.js";
+    var html = await (await koFetch(scriptUrl, {
+      headers: Object.assign({}, ANIKOTO_HEADERS, { "Referer": String(embedOrigin || "https://megaplay.buzz") + "/" })
+    }, 10000)).text();
+    var keyMatch = html.match(/\[\s*["']trustAesKey["']\s*,\s*["']TRUST_AES_KEY["']\s*\]\s*,\s*(?:"([^"]*)"|'([^']*)')/);
+    var ivMatch = html.match(/\[\s*["']trustAesIv["']\s*,\s*["']TRUST_AES_IV["']\s*\]\s*,\s*(?:"([^"]*)"|'([^']*)')/);
+    var keyLiteral = keyMatch && (keyMatch[1] || keyMatch[2] || "");
+    var ivLiteral = ivMatch && (ivMatch[1] || ivMatch[2] || "");
+    if (keyLiteral) ANIKOTO_MEGA_KEY = keyLiteral;
+    if (ivLiteral && new TextEncoder().encode(ivLiteral).length === 16) ANIKOTO_MEGA_IV = ivLiteral;
+    return !!(keyLiteral || ivLiteral);
+  } catch (error) {
+    console.log("[Anikoto] MegaPlay key refresh failed: " + String(error && error.message || error));
+    return false;
+  }
+}
+async function koDecryptMega(enc, embedOrigin) {
+  var file = await koDecryptMegaOnce(enc);
+  if (file) return file;
+  // MegaPlay rotates these literals; mirror the native extractor's one refresh/retry.
+  if (await koRefreshMegaKeyMaterial(embedOrigin)) return await koDecryptMegaOnce(enc);
+  return "";
 }
 async function koHls(url, title, lang, headers, subtitles) {
   if (!/^https:\/\//i.test(String(url || ""))) return [];
@@ -238,7 +265,7 @@ async function koMegaPlay(embedUrl, label, lang, siteBase) {
   var sourceFile = koMegaSourceFile(data);
   var wasDecrypted = false;
   if (data && data.enc) {
-    var decrypted = await koDecryptMega(data.enc);
+    var decrypted = await koDecryptMega(data.enc, embed.origin);
     if (decrypted) {
       sourceFile = decrypted;
       wasDecrypted = true;
