@@ -121,6 +121,7 @@ test("Anikage uses the live Kotlin PUBLIC_PROXY_URL for token streams and captio
   assert.equal(candidates[0].episodeNumber, 1);
   assert.equal(candidates[0].subtitles.length, 1);
   assert.match(candidates[0].subtitles[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\/[0-9a-f]{32}\?u=/);
+  assert.equal(candidates[0].subtitles[0].format, "vtt");
   assert.ok(!candidates[0].subtitles.some((track) => track.url.includes("thumbnail-token")));
   assert.ok(calls.some((call) => call.url === "https://anikage.cc"));
 });
