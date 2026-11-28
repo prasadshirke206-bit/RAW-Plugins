@@ -312,9 +312,55 @@ async function koMegaPlay(embedUrl, label, lang, siteBase) {
     return video;
   });
 }
-async function koResolveEmbed(embed, label, lang, siteBase) {
+async function koNativeResolveEmbed(embed, label, lang, anilistId, episodeNumber, pageUrl, referer) {
+  var host = typeof globalThis !== "undefined" ? globalThis.RAW_HOST : null;
+  if (!host || typeof host.resolveAnimeEmbed !== "function") {
+    console.log("[Anikoto] hoster requires RAW native WebView extractor capability");
+    return [];
+  }
+  try {
+    var result = await host.resolveAnimeEmbed({
+      capability: "raw.anime.webview-stream",
+      version: 1,
+      provider: ANIKOTO_ID,
+      anilistId: String(anilistId),
+      episodeNumber: Number(episodeNumber),
+      embedUrl: String(embed),
+      pageUrl: String(pageUrl || referer),
+      headers: { "User-Agent": ANIKOTO_HEADERS["User-Agent"], "Referer": referer },
+      timeoutMs: 15000
+    });
+    if (!result || result.status !== "resolved" ||
+        String(result.anilistId) !== String(anilistId) ||
+        Number(result.episodeNumber) !== Number(episodeNumber) ||
+        !Array.isArray(result.streams)) return [];
+    var subtitles = (Array.isArray(result.subtitles) ? result.subtitles : []).filter(function (track) {
+      return track && koIsOwnedMediaProxy(track.url);
+    }).map(function (track) {
+      return { url: String(track.url), lang: track.lang || "Subtitle" };
+    });
+    return result.streams.map(function (stream) {
+      var protocol = String(stream && stream.protocol || "").toLowerCase();
+      var type = protocol === "hls" ? "m3u8" : protocol === "dash" ? "mpd" : protocol === "mp4" ? "mp4" : "";
+      var url = String(stream && stream.url || "");
+      if (!type || !koIsOwnedMediaProxy(url)) return null;
+      var title = String(label || "Anikoto " + lang);
+      var candidate = koCandidate(url, title, "Auto", type, lang, {}, subtitles);
+      if (!candidate) return null;
+      candidate.anilistId = String(anilistId);
+      candidate.episodeNumber = Number(episodeNumber);
+      return candidate;
+    }).filter(Boolean);
+  } catch (error) {
+    console.log("[Anikoto] native WebView hoster extraction failed: " + String(error && error.message || error));
+    return [];
+  }
+}
+
+async function koResolveEmbed(embed, label, lang, siteBase, anilistId, episodeNumber, pageUrl) {
   if (!embed || !/^https:\/\//i.test(embed)) return [];
   var referer = String(siteBase || ANIKOTO_MIRRORS[0]).replace(/\/+$/, "") + "/";
+  var sourcePage = String(pageUrl || referer);
   if (/\.m3u8(?:$|[?#])/i.test(embed)) return await koHls(embed, label, lang, { Referer: referer }, []);
   if (/\.(?:mp4|mpd)(?:$|[?#])/i.test(embed)) {
     var ext = (embed.match(/\.(mp4|mpd)/i) || [, "mp4"])[1].toLowerCase();
@@ -335,8 +381,14 @@ async function koResolveEmbed(embed, label, lang, siteBase) {
       if (ext2 === "m3u8") out = out.concat(await koHls(links[i], label, lang, { Referer: referer }, []));
       else { var candidate = koCandidate(links[i], label, "Auto", ext2, lang, { Referer: referer }, []); if (candidate) out.push(candidate); }
     }
-    return out;
-  } catch (_) { return []; }
+    if (out.length) return out;
+  } catch (error) {
+    console.log("[Anikoto] public embed inspection deferred to native host: " + String(error && error.message || error));
+  }
+  // The inherited Kotlin AnikotoTheme hoster chain may require browser execution.
+  // RAW's native resolver captures observed media requests and returns identity-bound
+  // local sessions; it never automates login, CAPTCHA or verification challenges.
+  return await koNativeResolveEmbed(embed, label, lang, anilistId, episodeNumber, sourcePage, referer);
 }
 async function koTrySearch(base, title) {
   var url = base + "/filter?keyword=" + encodeURIComponent(title) + "&page=1";
@@ -421,7 +473,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
           embed = sr && sr.result && sr.result.url || "";
         }
         if (!embed) return [];
-        return await koResolveEmbed(embed, "Episode " + ep + " - " + server.name, server.type, baseUsed);
+        return await koResolveEmbed(embed, "Episode " + ep + " - " + server.name, server.type, baseUsed, id, ep, animeUrl);
       } catch (error) {
         console.log("[Anikoto] server failed: " + String(error && error.message || error));
         return [];
@@ -449,7 +501,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     var final = [], seen = {};
     for (var k = 0; k < out.length; k++) {
       var item = out[k];
-      if (item && item._embed) { var more = await koResolveEmbed(item._embed, item._label, item._lang, baseUsed); for (var z = 0; z < more.length; z++) out.push(more[z]); continue; }
+      if (item && item._embed) { var more = await koResolveEmbed(item._embed, item._label, item._lang, baseUsed, id, ep, animeUrl); for (var z = 0; z < more.length; z++) out.push(more[z]); continue; }
       if (!item || !item.url || seen[item.url]) continue;
       seen[item.url] = true; final.push(item);
     }
