@@ -149,6 +149,12 @@ async function koDecryptMega(enc) {
 async function koHls(url, title, lang, headers, subtitles) {
   if (!/^https:\/\//i.test(String(url || ""))) return [];
   try {
+    // Preserve the Kotlin extractor's HLS validation before creating a local session.
+    var manifestBody = await (await koFetch(url, { headers: headers || ANIKOTO_HEADERS }, 10000)).text();
+    if (manifestBody.replace(/^\uFEFF/, "").trimStart().indexOf("#EXTM3U") !== 0) {
+      console.log("[Anikoto] source URL did not return an HLS playlist");
+      return [];
+    }
     // The Kotlin source routes HLS through PlaylistUtils/M3U8 integration. RAW's
     // native session proxy rewrites master/media playlists, key and subtitle URI
     // references and carries the provider's required upstream headers to MPV.
