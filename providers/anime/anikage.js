@@ -99,6 +99,7 @@ function akCandidate(url, name, quality, type, lang, subtitles, headers) {
   if (!url || !/^https:\/\//i.test(url)) return null;
   return { name: "Anikage | " + name, title: name, url: url, quality: quality || "Auto", type: type || "m3u8", provider: ANIKAGE_ID, language: lang || undefined, headers: headers || ANIKAGE_HEADERS, subtitles: subtitles || [] };
 }
+function akServerProviderId(server) { return String(server && (server.providerId || server.id) || ""); }
 function akServerSubTypes(server) {
   var values = server && Array.isArray(server.subTypes) ? server.subTypes : [];
   return values.length ? values.map(function (value) { return String(value).toLowerCase(); }) : ["sub", "dub"];
@@ -291,7 +292,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     var sourceTasks = [];
     for (var si = 0; si < servers.length; si++) {
       var server = servers[si];
-      if (!server || !server.id) continue;
+      if (!server || !akServerProviderId(server)) continue;
       var typesForServer = akServerSubTypes(server);
       for (var li = 0; li < types.length; li++) {
         var lang = types[li];
@@ -299,7 +300,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
         sourceTasks.push((async function (selectedServer, selectedLang) {
           try {
             var sourceUrl = ANIKAGE_API + "/anime/" + encodeURIComponent(slug) + "/episodes/" + encodeURIComponent(epNum) +
-              "/sources?provider=" + encodeURIComponent(selectedServer.id) + "&lang=" + encodeURIComponent(selectedLang);
+              "/sources?provider=" + encodeURIComponent(akServerProviderId(selectedServer)) + "&lang=" + encodeURIComponent(selectedLang);
             var data = await akJson(sourceUrl, { headers: ANIKAGE_HEADERS }, 7000);
             var labels = {};
             (data.embeds || []).forEach(function (item) {
@@ -334,13 +335,14 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
                 return;
               }
               var displayLabel = embedUrl && labels[embedUrl] || src.server || src.quality || "Auto";
-              var label = String(selectedServer.id).replace(/^./, function (c) { return c.toUpperCase(); }) +
+              var providerId = akServerProviderId(selectedServer);
+              var label = providerId.replace(/^./, function (c) { return c.toUpperCase(); }) +
                 " - " + selectedLang.toUpperCase() + " - " + displayLabel;
               var streamHeaders = Object.assign({}, ANIKAGE_HEADERS, { "Referer": ANIKAGE_SITE + "/" });
               if (full && /^https:\/\//i.test(full)) {
                 if (isM3u8) {
                   local.push({ _url: full, _label: label, _lang: selectedLang, _subs: subtitles, _headers: streamHeaders,
-                    _nativePng: String(selectedServer.id).toLowerCase() === "neko" });
+                    _nativePng: providerId.toLowerCase() === "neko" });
                 } else {
                   var direct = akCandidate(full, label, src.quality || "Auto", "mp4", selectedLang, subtitles, streamHeaders);
                   if (direct) local.push(direct);
