@@ -134,43 +134,36 @@ function akResolveProxy(value, isM3u8, proxyBase) {
   if (/^(stream|m3u8|hls)\//i.test(v)) return base + "/" + v;
   return base + "/" + (isM3u8 ? "m3u8/" : "stream/") + v.replace(/^\/+/, "");
 }
-async function akNativeNekoHls(url, label, lang, subtitles, headers, anilistId, episodeNumber) {
+async function akNativeHls(url, label, lang, subtitles, headers, stripMode) {
   var host = typeof globalThis !== "undefined" ? globalThis.RAW_HOST : null;
   if (!host || typeof host.createAnimeMediaProxy !== "function") {
-    console.log("[Anikage] Neko HLS requires RAW native Anikage media-proxy capability");
+    console.log("[Anikage] HLS requires RAW native identity-bound media-proxy capability");
     return [];
   }
   try {
+    var options = { rewriteManifests: true };
+    if (stripMode) options.stripMode = stripMode;
     var localUrl = String(host.createAnimeMediaProxy({
       url: url,
       headers: headers || ANIKAGE_HEADERS,
-      options: { rewriteManifests: true, stripMode: "anikage-png" }
+      options: options
     }) || "");
     if (!/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(localUrl)) return [];
-    var title = String(label || "Anikage Neko");
+    var title = String(label || "Anikage stream");
     return [{ name: title, title: title, url: localUrl, quality: "Auto", type: "m3u8", provider: ANIKAGE_ID,
-      language: lang || undefined, headers: {}, subtitles: subtitles || [],
-      anilistId: String(anilistId), episodeNumber: Number(episodeNumber) }];
+      language: lang || undefined, headers: {}, subtitles: subtitles || [] }];
   } catch (error) {
-    console.log("[Anikage] native Neko HLS proxy failed: " + String(error && error.message || error));
+    console.log("[Anikage] native HLS proxy failed: " + String(error && error.message || error));
     return [];
   }
 }
 
+async function akNativeNekoHls(url, label, lang, subtitles, headers) {
+  return await akNativeHls(url, label, lang, subtitles, headers, "anikage-png");
+}
+
 async function akHls(url, label, lang, subtitles, headers) {
-  var body = await (await akFetch(url, { headers: headers }, 10000)).text();
-  if (body.indexOf("#EXTM3U") < 0) return [];
-  if (body.indexOf("#EXT-X-MEDIA:TYPE=AUDIO") >= 0) { var master = akCandidate(url, label, "Auto", "m3u8", lang, subtitles, headers); return master ? [master] : []; }
-  var lines = body.split(/\r?\n/), out = [];
-  for (var i = 0; i < lines.length; i++) {
-    if (lines[i].indexOf("#EXT-X-STREAM-INF:") !== 0) continue;
-    var h = (lines[i].match(/RESOLUTION=\d+x(\d+)/i) || [,""])[1], uri = "";
-    for (var j = i + 1; j < lines.length; j++) { var line = lines[j].trim(); if (line && line.charAt(0) !== "#") { uri = line; break; } }
-    if (!uri) continue;
-    var c = akCandidate(akAbs(url, uri), label, akQuality(h), "m3u8", lang, subtitles, headers); if (c) out.push(c);
-  }
-  if (!out.length) { var c0 = akCandidate(url, label, "Auto", "m3u8", lang, subtitles, headers); if (c0) out.push(c0); }
-  return out;
+  return await akNativeHls(url, label, lang, subtitles, headers, null);
 }
 
 async function akMegaPlayVideos(label, embedUrl, lang) {
@@ -370,10 +363,11 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     var hlsTasks = sourceEntries.map(async function (entry) {
       if (!entry) return [];
       if (entry._embed) return await akResolveEmbed(entry._label, entry._embed, entry._lang, id, ep);
-      if (entry._nativePng) return await akNativeNekoHls(entry._url, entry._label, entry._lang, entry._subs, entry._headers, id, ep);
       if (!entry._url) return [entry];
       try {
-        return await akHls(entry._url, entry._label, entry._lang, entry._subs, entry._headers);
+        return entry._nativePng
+          ? await akNativeNekoHls(entry._url, entry._label, entry._lang, entry._subs, entry._headers)
+          : await akHls(entry._url, entry._label, entry._lang, entry._subs, entry._headers);
       } catch (error) {
         console.log("[Anikage] HLS playlist failed: " + String(error && error.message || error));
         return [];
