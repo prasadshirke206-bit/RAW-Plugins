@@ -299,8 +299,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
         sourceTasks.push((async function (selectedServer, selectedLang) {
           try {
             var sourceUrl = ANIKAGE_API + "/anime/" + encodeURIComponent(slug) + "/episodes/" + encodeURIComponent(epNum) +
-              "/sources?provider=" + encodeURIComponent(selectedServer.id) + "&lang=" + encodeURIComponent(selectedLang) +
-              ;
+              "/sources?provider=" + encodeURIComponent(selectedServer.id) + "&lang=" + encodeURIComponent(selectedLang);
             var data = await akJson(sourceUrl, { headers: ANIKAGE_HEADERS }, 7000);
             var labels = {};
             (data.embeds || []).forEach(function (item) {
