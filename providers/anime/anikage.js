@@ -339,13 +339,8 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
               var embedUrl = String(src.embedUrl || "").trim();
               var isM3u8 = src.isM3U8 === true;
               var full = rawUrl ? akResolveProxy(rawUrl, isM3u8, proxyBase) : "";
-              var host = (full.match(/^https?:\/\/([^/]+)/i) || [,""])[1].toLowerCase();
-              if (["vivibebe.site", "echovideo.to", "krussdomi.com"].some(function (h) {
-                return host === h || host.endsWith("." + h);
-              })) {
-                console.log("[Anikage] source requires native local HLS relay: " + host);
-                return;
-              }
+              // HLS URLs from special CDN hosts are no longer discarded here: RAW's
+              // provider-bound native media relay now handles their manifest/segment requests.
               var displayLabel = embedUrl && labels[embedUrl] || src.server || src.quality || "Auto";
               var providerId = akServerProviderId(selectedServer);
               var label = providerId.replace(/^./, function (c) { return c.toUpperCase(); }) +
