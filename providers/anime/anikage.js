@@ -165,7 +165,9 @@ async function akNativeHls(url, label, lang, subtitles, headers, stripMode) {
           options: {}
         }) || "");
         if (!/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(subtitleUrl)) return null;
-        return { url: subtitleUrl, lang: track.lang || "Subtitle" };
+        var originalSubtitle = String(track.url || "");
+        var subtitleFormat = /\.ass(?:$|[?#])/i.test(originalSubtitle) ? "ass" : "vtt";
+        return { url: subtitleUrl, lang: track.lang || "Subtitle", format: subtitleFormat };
       } catch (_) { return null; }
     }).filter(Boolean);
     var title = String(label || "Anikage stream");
