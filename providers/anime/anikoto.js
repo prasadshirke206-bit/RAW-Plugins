@@ -128,7 +128,9 @@ function koProxySubtitleTracks(tracks, headers) {
     return track && /^https:\/\//i.test(String(track.url || ""));
   }).map(function (track) {
     try {
-      return { url: koNativeMediaProxy(track.url, headers, {}), lang: track.lang || "Subtitle" };
+      var originalSubtitle = String(track.url || "");
+      var format = /\.ass(?:$|[?#])/i.test(originalSubtitle) ? "ass" : "vtt";
+      return { url: koNativeMediaProxy(originalSubtitle, headers, {}), lang: track.lang || "Subtitle", format: format };
     } catch (error) {
       console.log("[Anikoto] subtitle proxy skipped: " + String(error && error.message || error));
       return null;
@@ -337,7 +339,7 @@ async function koNativeResolveEmbed(embed, label, lang, anilistId, episodeNumber
     var subtitles = (Array.isArray(result.subtitles) ? result.subtitles : []).filter(function (track) {
       return track && koIsOwnedMediaProxy(track.url);
     }).map(function (track) {
-      return { url: String(track.url), lang: track.lang || "Subtitle" };
+      return { url: String(track.url), lang: track.lang || "Subtitle", format: track.format || track.type || "vtt" };
     });
     return result.streams.map(function (stream) {
       var protocol = String(stream && stream.protocol || "").toLowerCase();
