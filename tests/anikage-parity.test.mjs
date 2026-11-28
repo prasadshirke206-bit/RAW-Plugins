@@ -22,10 +22,18 @@ function response(body, status = 200, contentType = "application/json") {
 
 function loadProvider(fetchImpl) {
   const logs = [];
+  const proxyCalls = [];
   const sandbox = {
     module: { exports: {} },
     console: { log(...args) { logs.push(args.join(" ")); }, warn() {}, error() {} },
     fetch: fetchImpl,
+    RAW_HOST: {
+      createAnimeMediaProxy(request) {
+        proxyCalls.push(request);
+        const id = String(proxyCalls.length).padStart(32, "0");
+        return "http://127.0.0.1:8765/raw-anime/" + id + "?u=" + encodeURIComponent(request.url);
+      }
+    },
     setTimeout,
     clearTimeout,
     URL,
@@ -40,7 +48,7 @@ function loadProvider(fetchImpl) {
     Math
   };
   vm.runInNewContext(source, sandbox, { filename, timeout: 3000 });
-  return { getStreams: sandbox.module.exports.getStreams, logs };
+  return { getStreams: sandbox.module.exports.getStreams, logs, proxyCalls };
 }
 
 function requestContext() {
@@ -68,7 +76,7 @@ function baseRequests(url, options, calls) {
 
 test("Anikage uses the live Kotlin PUBLIC_PROXY_URL for token streams and caption tracks", async () => {
   const calls = [];
-  const { getStreams } = loadProvider(async (url, options) => {
+  const { getStreams, proxyCalls } = loadProvider(async (url, options) => {
     const value = String(url);
     if (value === "https://anikage.cc/api/media/anime/parity-fixture/episodes/1/servers") {
       calls.push({ url: value, options: options || {} });
@@ -77,7 +85,7 @@ test("Anikage uses the live Kotlin PUBLIC_PROXY_URL for token streams and captio
     const fixed = baseRequests(url, options, calls);
     if (fixed) return fixed;
 
-    if (value.includes("/sources?provider=koto&lang=sub&server=koto")) {
+    if (value.includes("/sources?provider=koto&lang=sub")) {
       calls.push({ url: value, options: options || {} });
       return response({
         sources: [{ url: "episode-token", isM3U8: true, quality: "1080p", server: "Koto" }],
@@ -100,14 +108,19 @@ test("Anikage uses the live Kotlin PUBLIC_PROXY_URL for token streams and captio
 
   const candidates = await getStreams("16498", "anime", 1, 1, requestContext());
   assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].url, "https://edge.example/proxy/m3u8/variant.m3u8");
-  assert.equal(candidates[0].quality, "1080p");
+  assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\/[0-9a-f]{32}\?u=/);
+  assert.equal(candidates[0].quality, "Auto");
   assert.equal(candidates[0].type, "m3u8");
+  assert.equal(proxyCalls.length, 2);
+  assert.equal(proxyCalls[0].url, "https://edge.example/proxy/m3u8/episode-token");
+  assert.deepEqual(proxyCalls[0].options, { rewriteManifests: true });
+  assert.equal(proxyCalls[0].headers.Origin, "https://anikage.cc");
+  assert.equal(proxyCalls[1].url, "https://edge.example/proxy/stream/caption-token?ext=.vtt");
   assert.equal(candidates[0].language, "sub");
   assert.equal(candidates[0].anilistId, "16498");
   assert.equal(candidates[0].episodeNumber, 1);
   assert.equal(candidates[0].subtitles.length, 1);
-  assert.equal(candidates[0].subtitles[0].url, "https://edge.example/proxy/stream/caption-token?ext=.vtt");
+  assert.match(candidates[0].subtitles[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\/[0-9a-f]{32}\?u=/);
   assert.ok(!candidates[0].subtitles.some((track) => track.url.includes("thumbnail-token")));
   assert.ok(calls.some((call) => call.url === "https://anikage.cc"));
 });
@@ -120,7 +133,7 @@ test("Anikage honors Kotlin embedOptions labels and resolves VibePlayer direct H
     if (fixed) return fixed;
 
     const value = String(url);
-    if (value.includes("/sources?provider=koto&lang=sub&server=koto")) {
+    if (value.includes("/sources?provider=koto&lang=sub")) {
       calls.push({ url: value, options: options || {} });
       return response({
         sources: [{ embedUrl, server: "Koto", quality: "Auto", isM3U8: true }],
@@ -145,8 +158,8 @@ test("Anikage honors Kotlin embedOptions labels and resolves VibePlayer direct H
 
   const candidates = await getStreams("16498", "anime", 1, 1, requestContext());
   assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].url, "https://cdn.example/720.m3u8");
-  assert.equal(candidates[0].quality, "720p");
+  assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\/[0-9a-f]{32}\?u=/);
+  assert.equal(candidates[0].quality, "Auto");
   assert.match(candidates[0].title, /E-Koto/);
   assert.equal(candidates[0].language, "sub");
   assert.equal(candidates[0].subtitles[0].url, "https://subs.example/en.vtt");
@@ -161,7 +174,7 @@ test("Anikage fails closed for UniversalExtractor-only embeds instead of returni
     if (fixed) return fixed;
 
     const value = String(url);
-    if (value.includes("/sources?provider=koto&lang=sub&server=koto")) {
+    if (value.includes("/sources?provider=koto&lang=sub")) {
       calls.push({ url: value, options: options || {} });
       return response({
         sources: [{ embedUrl, server: "Megacloud", quality: "Auto", isM3U8: true }]
@@ -186,11 +199,11 @@ test("Anikage treats an empty server subTypes list as both sub and dub, like Kot
     }
     const fixed = baseRequests(url, options, calls);
     if (fixed) return fixed;
-    if (value.includes("/sources?provider=koto&lang=sub&server=koto")) {
+    if (value.includes("/sources?provider=koto&lang=sub")) {
       calls.push({ url: value, options: options || {} });
       return response({ sources: [] });
     }
-    if (value.includes("/sources?provider=koto&lang=dub&server=koto")) {
+    if (value.includes("/sources?provider=koto&lang=dub")) {
       calls.push({ url: value, options: options || {} });
       return response({
         sources: [{ url: "dub-token", isM3U8: false, quality: "720p", server: "Koto Dub" }],
