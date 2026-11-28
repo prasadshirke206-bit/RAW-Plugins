@@ -340,7 +340,7 @@
     {
       "id": "anikage",
       "name": "Anikage",
-      "description": "AniList-mapped Anikage API provider with exact AniList-ID mapping, Kotlin-compatible request pacing, episode/server/source requests, Koto/Rai routes, proxy token resolution, HLS variants and subtitles. Neko HLS uses RAW's identity-bound native PNG-wrapped segment relay.",
+      "description": "AniList-mapped Anikage API provider with exact AniList-ID mapping, Kotlin-compatible 3/sec request pacing, providerId-based source lookups, proxy token resolution and native-relayed HLS. Neko uses RAW's native fake-PNG MPEG-TS segment transform; browser-only routes use the native WebView resolver.",
       "version": "1.0.4",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -361,7 +361,7 @@
     {
       "id": "anikoto",
       "name": "Anikoto",
-      "description": "AniList-mapped Anikoto multisource provider with shared AnikotoTheme simple-hash RC4/Base64 episode VRF, plain filter search, mirror matching, server/mapper fallback, corrected MegaPlay source request, AES-CBC/HMAC-SHA256 CDN tokens, ASS-first subtitles and intro/outro metadata. HLS playback uses RAW's identity-bound native manifest/segment proxy.",
+      "description": "AniList-mapped Anikoto multisource provider with shared AnikotoTheme simple-hash RC4/Base64 episode VRF, plain filter search, mirror matching, server/mapper fallback, corrected MegaPlay source lookup, AES-CBC/HMAC-SHA256 CDN tokens with live key refresh, ASS-first subtitles, intro/outro metadata and RAW-native WebView/HLS playback.",
       "version": "1.0.5",
       "author": "Unfiltered Raw",
       "supportedTypes": [
