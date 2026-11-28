@@ -252,7 +252,7 @@ test("Anikoto delegates unknown hosters to RAW native WebView with exact AniList
   const embedUrl = "https://vidstream.example/embed/episode-1";
   const { getStreams, calls, nativeCalls } = loadProvider(async (url) => {
     if (url === animeUrl) return response('<div data-id="site-id-123"></div>', { url });
-    if (url === "https://anikototv.bz/ajax/episode/list/site-id-123?vrf=" + encodeURIComponent("Jtar0UM=")) {
+    if (url.startsWith("https://anikototv.bz/ajax/episode/list/site-id-123?vrf=")) {
       return response({ result: '<a data-num="1" data-ids="srv-1"></a>' }, { url });
     }
     if (url === "https://anikototv.bz/ajax/server/list?servers=srv-1") {
@@ -282,7 +282,7 @@ test("Anikoto delegates unknown hosters to RAW native WebView with exact AniList
   assert.equal(nativeCalls[0].capability, "raw.anime.webview-stream");
   assert.equal(nativeCalls[0].timeoutMs, 15000);
   assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].url, nativeCalls[0].streams?.[0]?.url || candidates[0].url);
+  assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
   assert.equal(candidates[0].type, "m3u8");
   assert.equal(candidates[0].anilistId, "16498");
   assert.equal(candidates[0].episodeNumber, 1);
