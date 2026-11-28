@@ -3,11 +3,6 @@ package eu.kanade.tachiyomi.animeextension.en.av1encodes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-@Serializable
-internal data class Av1TokenResponseDto(
-    @SerialName("token") val token: String? = null,
-)
-
 // CHANGED: Added watch_link (confirmed from live API response).
 @Serializable
 internal data class DdlResponse(
@@ -16,7 +11,6 @@ internal data class DdlResponse(
     @SerialName("download_link") val downloadLink: String? = null,
     @SerialName("torrent_link") val torrentLink: String? = null,
     @SerialName("watch_link") val watchLink: String? = null,
-    @SerialName("ddl") val ddl: String? = null,
     @SerialName("file_name") val fileName: String? = null,
     @SerialName("file_size") val fileSize: String? = null,
     @SerialName("subtitles") val subtitles: List<SubtitleInfo>? = null,

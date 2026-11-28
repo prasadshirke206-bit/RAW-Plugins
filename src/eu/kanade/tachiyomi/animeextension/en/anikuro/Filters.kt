@@ -1,15 +1,18 @@
 package eu.kanade.tachiyomi.animeextension.en.anikuro
 
 import eu.kanade.tachiyomi.animesource.model.AnimeFilter
+import java.util.Calendar
 
 object Filters {
 
     open class SelectFilter(
         displayName: String,
         private val vals: Array<Pair<String, String>>,
+        defaultState: Int = 0,
     ) : AnimeFilter.Select<String>(
         displayName,
         vals.map { it.first }.toTypedArray(),
+        defaultState,
     ) {
         fun selectedValue() = vals[state].second
         fun isDefault() = state == 0
@@ -19,11 +22,17 @@ object Filters {
         SelectFilter(
             "Sort By",
             arrayOf(
-                Pair("Popularity", "POPULARITY_DESC"),
-                Pair("Trending", "TRENDING_DESC"),
-                Pair("Score", "SCORE_DESC"),
-                Pair("Start Date", "START_DATE_DESC"),
-                Pair("Episodes", "EPISODES_DESC"),
+                Pair("Best Match", "POPULARITY_DESC"),
+                Pair("Start Date ▲", "START_DATE"),
+                Pair("Start Date ▼", "START_DATE_DESC"),
+                Pair("End Date ▲", "END_DATE"),
+                Pair("End Date ▼", "END_DATE_DESC"),
+                Pair("Popularity ▲", "POPULARITY"),
+                Pair("Popularity ▼", "POPULARITY_DESC"),
+                Pair("Trending ▲", "TRENDING"),
+                Pair("Trending ▼", "TRENDING_DESC"),
+                Pair("Episodes ▲", "EPISODES"),
+                Pair("Episodes ▼", "EPISODES_DESC"),
             ),
         )
 
@@ -33,11 +42,10 @@ object Filters {
             arrayOf(
                 Pair("All", ""),
                 Pair("TV", "TV"),
-                Pair("TV Short", "TV_SHORT"),
                 Pair("Movie", "MOVIE"),
-                Pair("Special", "SPECIAL"),
-                Pair("OVA", "OVA"),
                 Pair("ONA", "ONA"),
+                Pair("OVA", "OVA"),
+                Pair("Special", "SPECIAL"),
                 Pair("Music", "MUSIC"),
             ),
         )
@@ -67,35 +75,79 @@ object Filters {
             ),
         )
 
-    class CheckBoxVal(name: String, val id: String) : AnimeFilter.CheckBox(name, false)
+    class OriginFilter :
+        SelectFilter(
+            "Origin",
+            arrayOf(
+                Pair("All", ""),
+                Pair("Japan", "JP"),
+                Pair("China", "CN"),
+                Pair("Korea", "KR"),
+            ),
+        )
+
+    class MinScoreFilter :
+        SelectFilter(
+            "Min. Score",
+            arrayOf(
+                Pair("Any", ""),
+                Pair("50+", "50"),
+                Pair("60+", "60"),
+                Pair("70+", "70"),
+                Pair("75+", "75"),
+                Pair("80+", "80"),
+                Pair("85+", "85"),
+                Pair("90+", "90"),
+            ),
+        )
+
+    class YearFilter :
+        SelectFilter(
+            "Year",
+            YEAR_ENTRIES,
+        ) {
+        companion object {
+            private val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+            private val YEAR_ENTRIES = arrayOf(Pair("Any", "")) +
+                (currentYear downTo 1990).map { Pair(it.toString(), it.toString()) }.toTypedArray()
+        }
+    }
+
+    class GenreTriState(name: String, val id: String = name) : AnimeFilter.TriState(name)
 
     class GenreFilter :
-        AnimeFilter.Group<CheckBoxVal>(
+        AnimeFilter.Group<GenreTriState>(
             "Genres",
-            GENRES.map { CheckBoxVal(it.first, it.second) },
+            GENRES.sortedBy { it }.map { GenreTriState(it) },
         ) {
-        fun selectedGenres(): List<String> = state.filter { it.state }.map { it.id }
+        fun getIncluded(): List<String> = state.filter { it.isIncluded() }.map { it.id }
+        fun getExcluded(): List<String> = state.filter { it.isExcluded() }.map { it.id }
+    }
+
+    class TagTriState(name: String, val id: String = name) : AnimeFilter.TriState(name)
+
+    class TagFilter :
+        AnimeFilter.Group<TagTriState>(
+            "Tags",
+            TAGS.sortedBy { it }.map { TagTriState(it) },
+        ) {
+        fun getIncluded(): List<String> = state.filter { it.isIncluded() }.map { it.id }
+        fun getExcluded(): List<String> = state.filter { it.isExcluded() }.map { it.id }
     }
 
     private val GENRES = listOf(
-        Pair("Action", "Action"),
-        Pair("Adventure", "Adventure"),
-        Pair("Comedy", "Comedy"),
-        Pair("Drama", "Drama"),
-        Pair("Ecchi", "Ecchi"),
-        Pair("Fantasy", "Fantasy"),
-        Pair("Historical", "Historical"),
-        Pair("Horror", "Horror"),
-        Pair("Mahou Shoujo", "Mahou Shoujo"),
-        Pair("Mecha", "Mecha"),
-        Pair("Music", "Music"),
-        Pair("Mystery", "Mystery"),
-        Pair("Psychological", "Psychological"),
-        Pair("Romance", "Romance"),
-        Pair("Sci-Fi", "Sci-Fi"),
-        Pair("Slice of Life", "Slice of Life"),
-        Pair("Sports", "Sports"),
-        Pair("Supernatural", "Supernatural"),
-        Pair("Thriller", "Thriller"),
+        "Action", "Adventure", "Comedy", "Drama", "Fantasy",
+        "Horror", "Mystery", "Romance", "Sci-Fi", "Slice of Life",
+        "Sports", "Supernatural", "Thriller", "Mecha", "Music",
+    )
+
+    private val TAGS = listOf(
+        "Isekai", "Magic", "School", "Shounen", "Seinen",
+        "Shoujo", "Josei", "Love Triangle", "Parody", "Super Power",
+        "Martial Arts", "Military", "Historical", "Demons", "Vampire",
+        "Samurai", "Space", "Time Manipulation", "Video Games", "Survival",
+        "Satire", "Mythology", "Mafia", "Post-Apocalyptic", "Cyberpunk",
+        "Zombie", "Aliens", "Ninja", "Pirates", "Detective",
+        "Yuri", "LGBTQ+ Themes",
     )
 }
