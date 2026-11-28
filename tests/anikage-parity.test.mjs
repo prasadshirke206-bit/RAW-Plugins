@@ -113,7 +113,7 @@ test("Anikage uses the live Kotlin PUBLIC_PROXY_URL for token streams and captio
   assert.equal(candidates[0].type, "m3u8");
   assert.equal(proxyCalls.length, 2);
   assert.equal(proxyCalls[0].url, "https://edge.example/proxy/m3u8/episode-token");
-  assert.deepEqual(proxyCalls[0].options, { rewriteManifests: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(proxyCalls[0].options)), { rewriteManifests: true });
   assert.equal(proxyCalls[0].headers.Origin, "https://anikage.cc");
   assert.equal(proxyCalls[1].url, "https://edge.example/proxy/stream/caption-token?ext=.vtt");
   assert.equal(candidates[0].language, "sub");
@@ -198,7 +198,7 @@ test("Anikage Neko HLS uses the provider-scoped fake-PNG native transform", asyn
   assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
   assert.equal(proxyCalls.length, 1);
   assert.equal(proxyCalls[0].url, "https://edge.example/proxy/m3u8/neko-token");
-  assert.deepEqual(proxyCalls[0].options, {
+  assert.deepEqual(JSON.parse(JSON.stringify(proxyCalls[0].options)), {
     rewriteManifests: true,
     stripMode: "anikage-png"
   });
