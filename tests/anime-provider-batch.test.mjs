@@ -131,7 +131,7 @@ test("AnimeWorld India resolves exact season episode and Mystream HLS session", 
     throw new Error("Unexpected AnimeWorld India request " + url + " " + (init.method || "GET"));
   });
   const streams = await getStreams("16498", "anime", 1, 1, ctx);
-  assert.equal(streams.length, 1, JSON.stringify(logs));
+  assert.equal(streams.length, 1);
   assert.equal(streams[0].quality, "1080p");
   assert.equal(streams[0].language, "english");
   assert.equal(proxyCalls.length, 1);
