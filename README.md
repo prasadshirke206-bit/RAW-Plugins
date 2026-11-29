@@ -48,7 +48,7 @@ The JS anime providers are still being brought to behavior parity with their ori
 
 ## Current anime conversion scope
 
-The anime catalogue contains 33 provider entries, and all 33 are enabled in the manifest as requested. Twenty-nine currently have non-placeholder QuickJS stream implementations at different parity stages; four entries are catalogue-enabled but their JavaScript entrypoints still fail closed until the missing implementation or required RAW-native host capability is completed. Catalogue enablement does not imply playback readiness.
+The anime catalogue contains 33 provider entries, and all 33 are enabled in the manifest as requested. Thirty-two currently have non-placeholder QuickJS stream implementations at different parity stages; one entry (AniLab) remains catalogue-enabled but fail-closed until a legitimate official host-owned request-signing integration exists. Catalogue enablement does not imply playback readiness.
 
 | Provider | Implemented in QuickJS | Known host/runtime boundary |
 |---|---|---|
@@ -61,6 +61,9 @@ The anime catalogue contains 33 provider entries, and all 33 are enabled in the 
 | AnimeToki | WordPress episode links, recursive Cloud/Drive and workers.dev folder traversal, natural file ordering and native range media relay | CloudExtractor/session warm-up edge cases and long folder listings require live verification |
 | AniZone | AniList title/episode mapping, 3/sec CSRF/snapshot Livewire server selection, Vidstack HLS and subtitle relay | Pagination, 419 retry state and full language/audio preference behavior remain under parity audit |
 | AniWaves | Kotlin RC4 VRF, AJAX episode/server lookup, EchoVideo getSources, Dood, captions and native numeric-HLS transform | BYSE's EC-attestation/PoW gate is not automated; it requires user-mediated browser verification. Live playlist and device behavior remain unverified |
+| AnimePahe | AnimePahe API search/release sessions, exact episode mapping, resolution-button parsing and native WebView handoff for Kwik/paheWin | Cloudflare/session verification is user-mediated; native browser and live MPV playback still need device verification |
+| AniWave | AnikotoTheme RC4 VRF, title/episode/server AJAX flow, MegaPlay support and native HLS/image-wrapper relay | Requires an explicitly configured HTTPS mirror because the original service is discontinued; mirror endpoint parity and device playback remain unverified |
+| AV1Encodes | Season/resolution episode lookup, DDL token parsing, stream/download/DASH and native hoster fallback | Alternate mirrors, DDL schema, verification pages and live playback remain unverified |
 | AnimeSuge | Kotlin-compatible RC4 → Base64URL → cyclic byte-shift → Base64URL → ROT13 VRF, exact-title search, `data-ids` episode lookup, server API lookup and direct HLS/MegaPlay paths | Shared AnikotoTheme extractor coverage, native playlist/key proxy, full metadata behavior and Android/MPV playback remain incomplete |
 | Senshi | Kotlin AniList/title mapping, exact episode/embed lookup and sub/dub source selection; RAW-native `__oct.open()` resolver, `EM3U8v1:` AES-256-GCM playlist decoding and nested HLS/segment relay | Requires real Android/MPV playback verification and live endpoint validation |
 | Re:ANIME | Kotlin AniList ID check, exact episode/server mapping, JSON5 embed parsing and enc-dec token/stream flow; RAW native FlixProxy-compatible manifest wrapper, token inheritance, PNG/WebP prefix stripping and repeating XOR | Android/MPV playback, live endpoint validation and original preferences/skip-time metadata remain to be verified |
