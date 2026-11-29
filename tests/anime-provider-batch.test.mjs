@@ -152,7 +152,7 @@ test("AnimeXin follows the Kotlin AnimeStream API and decrypts Vidstreaming AES-
  const iv="1234567890123456",secret="abcdefghijklmnop",decryptKey="ponmlkjihgfedcba";
  const dataValue=await encryptAesCbc("token=unused&vrf=fixture",secret,iv);
  const encryptedPayload=await encryptAesCbc(JSON.stringify({source:[{file:"https://cdn.example/1080.mp4",label:"1080p",type:"mp4"}]}),decryptKey,iv);
- const {getStreams,proxyCalls,fetchCalls}=loadProvider("providers/anime/animexin.js",async(url)=>{
+ const {getStreams,proxyCalls,fetchCalls,logs}=loadProvider("providers/anime/animexin.js",async(url)=>{
   if(url===base+"/api/v1/series/series-1")return response({seasons:[{content_id:"season-1",season_number:1,episode_count:1}],url});
   if(url===base+"/api/v1/season/season-1/episodes?limit=20&page=1")return response([{content_id:"episode-1",episode_number:1}],{url});
   if(url===base+"/api/v1/episode/episode-1/media/hls/ja-JP")return response({hls:{locale:"ja-JP",playlist:embed},versions:{hls:[]}},{url});
@@ -174,7 +174,7 @@ test("AnimeXin follows the Kotlin AnimeStream API and decrypts Vidstreaming AES-
  const streams=await getStreams("16498","anime",1,1,{
   title:"Fixture Anime",titles:["Fixture Anime"],providerMappings:{animexin:{contentId:"series-1"}},preferredAudio:"sub"
  });
- assert.equal(streams.length,1);
+ assert.equal(streams.length,1,logs.join("\n"));
  assert.equal(streams[0].provider,"animexin");
  assert.equal(streams[0].anilistId,"16498");
  assert.equal(streams[0].episodeNumber,1);
