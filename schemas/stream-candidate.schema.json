@@ -81,14 +81,6 @@
         },
         "additionalProperties": false
       }
-    },
-    "anilistId": {
-      "type": "string",
-      "pattern": "^[0-9]+$"
-    },
-    "episodeNumber": {
-      "type": "number",
-      "exclusiveMinimum": 0
     }
   },
   "additionalProperties": false
