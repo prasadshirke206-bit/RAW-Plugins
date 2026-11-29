@@ -268,7 +268,7 @@ test("AniZone follows every Livewire cursor page and retries a 419 with refreshe
               }
             }]
           }
-        }, { url: String(url) });
+        }] }, { url: String(url) });
     }
     throw new Error("Unexpected AniZone request: " + url);
   });
