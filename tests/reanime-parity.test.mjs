@@ -89,13 +89,19 @@ test("ReAnime follows AniList → exact episode → FlixCloud token/stream and R
       return response({
         limit: 36, offset: 0, total: 1,
         results: [
-          { anime_id: "fixture-wrong", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" } },
+          { anime_id: "fixture-other", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" }, cover_image: { extra_large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-other.jpg" } },
           { anime_id: "fixture-slug", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" }, cover_image: { extra_large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-fixture.jpg" } }
         ]
       }, { url });
     }
-    if (url === "https://reanime.to/api/v1/anime/fixture-wrong") {
-      return response({ anime_id: "fixture-wrong", anilist_id: 99999 }, { url });
+    if (url === "https://reanime.to/api/v1/anime/fixture-other") {
+      return response({ anime_id: "fixture-other", anilist_id: 16498, subbed: 12, dubbed: 8 }, { url });
+    }
+    if (url === "https://reanime.to/api/v1/anime/fixture-other/episodes?limit=2000") {
+      return response({ data: [
+        { episodeId: "ep-1", episode_number: 1, title: "Other Season Episode 1" },
+        { episodeId: "ep-2", episode_number: 2, title: "Other Season Episode 2" }
+      ] }, { url });
     }
     if (url === "https://reanime.to/api/v1/anime/fixture-slug") {
       return response({ anime_id: "fixture-slug", anilist_id: 16498, subbed: 12, dubbed: 8 }, { url });
@@ -191,6 +197,7 @@ test("ReAnime follows AniList → exact episode → FlixCloud token/stream and R
 
   const episodeApi = calls.find((call) => call.url.includes("/episodes?"));
   assert.ok(episodeApi);
+  assert.ok(calls.some((call) => call.url === "https://reanime.to/api/v1/anime/fixture-other/episodes?limit=2000"));
   const flixCall = calls.find((call) => call.url === "https://reanime.to/api/flix/16498/5");
   assert.ok(flixCall);
 });
