@@ -411,12 +411,12 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
       console.log("[AniWave] no configured mirror; the original AniWave service is discontinued and replacement domains are not assumed");
       return [];
     }
-    ANIWAVE_MIRRORS = mirrors.map(function (x) { return String(x || "").replace(/\\/+$/, ""); }).filter(function (x) { return /^https:\\/\\//i.test(x); });
+    ANIWAVE_MIRRORS = mirrors.map(function (x) { return String(x || "").replace(/\/+$/, ""); }).filter(function (x) { return /^https:\/\//i.test(x); });
     if (!ANIWAVE_MIRRORS.length) return [];
     ANIWAVE_HEADERS.Referer = ANIWAVE_MIRRORS[0] + "/";
     if (mediaType !== "anime") return [];
     var id = String(anilistId || context.anilistId || context.aniListId || ""), ep = Number(episode || context.episodeNumber || context.episode || 0);
-    if (!/^\\d+$/.test(id) || Number(id) <= 0 || !Number.isFinite(ep) || ep <= 0) return [];
+    if (!/^\d+$/.test(id) || Number(id) <= 0 || !Number.isFinite(ep) || ep <= 0) return [];
     var meta = await koAniList(id, context), mapped = context.providerMappings && context.providerMappings[ANIWAVE_ID], animeUrl = "";
     console.log("[AniWave] resolve start AniList=" + id + " episode=" + ep + " aliases=" + meta.titles.length);
     if (mapped) { var mv = typeof mapped === "object" ? mapped.url || mapped.slug || "" : String(mapped); if (mv) animeUrl = /^https?:\/\//i.test(mv) ? mv : ANIWAVE_MIRRORS[0] + (mv.charAt(0) === "/" ? "" : "/") + mv; }
