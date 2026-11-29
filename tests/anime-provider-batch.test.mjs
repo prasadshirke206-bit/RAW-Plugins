@@ -18,12 +18,13 @@ function response(body, { status = 200, url = "", headers = {} } = {}) {
 function loadProvider(file, fetchImpl) {
   const proxyCalls = [];
   const nativeCalls = [];
+  const fetchCalls = [];
   const logs = [];
   let nextId = 0;
   const sandbox = {
     module: { exports: {} },
     console: { log(...args) { logs.push(args.join(" ")); }, warn(...args) { logs.push(args.join(" ")); }, error(...args) { logs.push(args.join(" ")); } },
-    fetch: async (url, init = {}) => fetchImpl(String(url), init),
+    fetch: async (url, init = {}) => { fetchCalls.push({ url: String(url), method: init.method || "GET" }); return fetchImpl(String(url), init); },
     setTimeout,
     clearTimeout,
     URL,
@@ -76,7 +77,7 @@ function loadProvider(file, fetchImpl) {
   const context = vm.createContext(sandbox);
   const source = fs.readFileSync(new URL("../" + file, import.meta.url), "utf8");
   vm.runInContext(source, context, { filename: file });
-  return { getStreams: context.module.exports.getStreams, proxyCalls, nativeCalls, logs, context };
+  return { getStreams: context.module.exports.getStreams, proxyCalls, nativeCalls, fetchCalls, logs, context };
 }
 const ctx = {
   title: "Fixture Anime",
@@ -131,7 +132,7 @@ test("AnimeWorld India resolves exact season episode and Mystream HLS session", 
     throw new Error("Unexpected AnimeWorld India request " + url + " " + (init.method || "GET"));
   });
   const streams = await getStreams("16498", "anime", 1, 1, ctx);
-  assert.equal(streams.length, 1);
+  assert.equal(streams.length, 1, JSON.stringify({ logs, fetchCalls }));
   assert.equal(streams[0].quality, "1080p");
   assert.equal(streams[0].language, "english");
   assert.equal(proxyCalls.length, 1);
@@ -187,7 +188,7 @@ test("AniZone resolves exact episode through Livewire page state and Vidstack HL
   const searchHtml = '<div class="ani items"><div class="item"><a href="/anime/fixture"><span x-text="AnimeTitle">Fixture Anime</span></a><div x-data="animeDict: JSON.parse(\'{\\\"fixture\\\":{\\\"1\\\":\\\"Fixture Anime\\\",\\\"5\\\":\\\"Fixture Anime\\\"}}\'), anmSlug: \'fixture\'"></div></div></div>';
   const episodeItems = '<div x-data="items: JSON.parse(\'[{\\\"slug\\\":\\\"1\\\",\\\"url\\\":\\\"/episode/1\\\",\\\"title_list\\\":{}}]\')"></div>';
   const player = '<div x-data="vidstackPlayer: JSON.parse(\'{\\\"src\\\":\\\"https://media.example/master.m3u8\\\",\\\"subtitles\\\":[]}\')"></div>';
-  const { getStreams, proxyCalls, logs } = loadProvider("providers/anime/anizone.js", async (url) => {
+  const { getStreams, proxyCalls, logs, fetchCalls } = loadProvider("providers/anime/anizone.js", async (url) => {
     if (url === "https://anizone.to/anime?search=fixture%20anime&sort=title-asc") return response(searchHtml, { url });
     if (url === "https://anizone.to/anime/fixture") return response(episodeItems, { url });
     if (url === "https://anizone.to/episode/1") {
@@ -197,14 +198,14 @@ test("AniZone resolves exact episode through Livewire page state and Vidstack HL
     throw new Error("Unexpected AniZone request " + url);
   });
   const streams = await getStreams("16498", "anime", 1, 1, ctx);
-  assert.equal(streams.length, 1, JSON.stringify(logs));
+  assert.equal(streams.length, 1, JSON.stringify({ logs, fetchCalls }));
   assert.equal(streams[0].quality, "720p");
   assert.equal(streams[0].anilistId, "16498");
   assert.equal(proxyCalls.length, 1);
 });
 
 test("AniWaves signs episode AJAX with Kotlin simple-hash RC4 and proxies EchoVideo HLS", async () => {
-  const { getStreams, proxyCalls, logs } = loadProvider("providers/anime/aniwaves.js", async (url) => {
+  const { getStreams, proxyCalls, logs, fetchCalls } = loadProvider("providers/anime/aniwaves.js", async (url) => {
     if (url === "https://aniwaves.tv/filter?keyword=fixture%20anime") {
       return response('<div class="ani items"><div class="item"><a class="name" href="/watch/fixture">Fixture Anime</a></div></div>', { url });
     }
