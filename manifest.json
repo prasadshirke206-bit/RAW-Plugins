@@ -729,8 +729,13 @@
       "filename": "providers/anime/animepahe.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
-      "contentLanguage": []
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "en"
+      ]
     },
     {
       "id": "animesogo",
@@ -789,8 +794,15 @@
       "filename": "providers/anime/aniwave.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
-      "contentLanguage": []
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub"
+      ]
     },
     {
       "id": "av1encodes",
@@ -804,8 +816,15 @@
       "filename": "providers/anime/av1encodes.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
-      "contentLanguage": []
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd",
+        "mkv"
+      ],
+      "contentLanguage": [
+        "multi"
+      ]
     },
     {
       "id": "reanime",
@@ -865,14 +884,15 @@
         "m3u8"
       ],
       "contentLanguage": [
+        "all",
+        "bn",
         "en",
         "hi",
-        "ta",
-        "te",
+        "ja",
         "ml",
         "mr",
-        "bn",
-        "ja"
+        "ta",
+        "te"
       ],
       "author": "Unfiltered Raw",
       "supportedTypes": [
