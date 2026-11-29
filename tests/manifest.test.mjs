@@ -95,5 +95,5 @@ test("the three added anime providers are connected and expose getStreams", asyn
   }
 
   const onDisk = fs.readdirSync(animeProviderDir).filter(name => name.endsWith(".js")).sort();
-  assert.deepEqual(onDisk, ["animecube.js", "anikoto.js", "hianime.js"]);
+  assert.deepEqual(onDisk, ["anikoto.js", "animecube.js", "hianime.js"].sort());
 });
