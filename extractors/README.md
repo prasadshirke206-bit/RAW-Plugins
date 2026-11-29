@@ -1,3 +1,5 @@
 # Shared native extractors
 
-Each child directory is an independently sourced Kotlin extractor module. Keep provider-specific extractors beside their provider under `anime/providers/<provider>/`; place reusable hoster extractors here. These modules require native Android integration and are not directly executable by the QuickJS runtime.
+Each child directory is a separately maintained native Kotlin hoster-extractor module. These modules are kept outside the QuickJS movie/TV provider catalogue and are not directly executable by the JavaScript runtime.
+
+Keep extractor sources, their build metadata, and applicable upstream attribution together. Changes to these native modules should be made only when the corresponding Android host integration is intentionally being changed.
