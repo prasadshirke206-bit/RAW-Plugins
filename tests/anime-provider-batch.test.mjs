@@ -1,0 +1,239 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import path from "node:path";
+
+function response(body, { status = 200, url = "", headers = {} } = {}) {
+  const raw = typeof body === "string" ? body : JSON.stringify(body);
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    url,
+    headers: { get(name) { return headers[String(name).toLowerCase()] || headers[name] || null; } },
+    async text() { return raw; },
+    async json() { return typeof body === "string" ? JSON.parse(body) : body; }
+  };
+}
+function loadProvider(file, fetchImpl) {
+  const proxyCalls = [];
+  const nativeCalls = [];
+  let nextId = 0;
+  const sandbox = {
+    module: { exports: {} },
+    console: { log() {}, warn() {}, error() {} },
+    fetch: async (url, init = {}) => fetchImpl(String(url), init),
+    setTimeout,
+    clearTimeout,
+    URL,
+    URLSearchParams,
+    TextEncoder,
+    TextDecoder,
+    Uint8Array,
+    ArrayBuffer,
+    Promise,
+    Date,
+    Math,
+    JSON,
+    Object,
+    Array,
+    String,
+    Number,
+    RegExp,
+    Error,
+    Map,
+    Set,
+    btoa(value) { return Buffer.from(value, "binary").toString("base64"); },
+    atob(value) { return Buffer.from(value, "base64").toString("binary"); },
+    RAW_HOST: {
+      createAnimeMediaProxy(request) {
+        proxyCalls.push(request);
+        nextId += 1;
+        const id = nextId.toString(16).padStart(32, "0");
+        return "http://127.0.0.1:8765/raw-anime/" + id + "?u=" + encodeURIComponent(request.url);
+      },
+      async resolveAnimeEmbed(request) {
+        nativeCalls.push(request);
+        return {
+          status: "resolved",
+          anilistId: request.anilistId,
+          episodeNumber: request.episodeNumber,
+          streams: [{
+            url: "http://127.0.0.1:8765/raw-anime/" + "f".repeat(32) + "?u=" + encodeURIComponent("https://cdn.example/master.m3u8"),
+            protocol: "hls"
+          }],
+          subtitles: [{
+            url: "http://127.0.0.1:8765/raw-anime/" + "e".repeat(32) + "?u=" + encodeURIComponent("https://cdn.example/en.vtt"),
+            lang: "English",
+            format: "vtt"
+          }]
+        };
+      }
+    }
+  };
+  sandbox.global = sandbox;
+  const context = vm.createContext(sandbox);
+  const source = fs.readFileSync(new URL("../" + file, import.meta.url), "utf8");
+  vm.runInContext(source, context, { filename: file });
+  return { getStreams: context.module.exports.getStreams, proxyCalls, nativeCalls, context };
+}
+const ctx = {
+  title: "Fixture Anime",
+  titles: ["Fixture Anime"],
+  englishTitle: "Fixture Anime",
+  romajiTitle: "Fixture Anime",
+  anilistId: "16498",
+  preferredAudio: "sub",
+  preferredSubtitle: "en"
+};
+
+test("AnimeOnsen maps AniList title and exact episode through OAuth/search/API and native HLS relay", async () => {
+  const { getStreams, proxyCalls } = loadProvider("providers/anime/animeonsen.js", async (url, init) => {
+    if (url === "https://www.animeonsen.xyz") return response('<meta name="ao-search-token" content="search-token">', { url });
+    if (url === "https://auth.animeonsen.xyz/oauth/token") return response({ access_token: "oauth-token", expires_in: 3600 }, { url });
+    if (url === "https://search.animeonsen.xyz/indexes/content/search") return response({ hits: [{ content_id: 321, content_title: "Fixture Anime" }] }, { url });
+    if (url === "https://api.animeonsen.xyz/v4/content/321/episodes") return response({ "1": { id: 1 } }, { url });
+    if (url === "https://api.animeonsen.xyz/v4/content/321/video/1") return response({
+      uri: { stream: "https://cdn.example/master.m3u8", subtitles: { "en-US": "https://cdn.example/en.vtt" } },
+      metadata: { subtitles: { "en-US": "English" } }
+    }, { url });
+    if (url === "https://cdn.example/master.m3u8") return response("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080\n1080.m3u8\n#EXT-X-STREAM-INF:RESOLUTION=1280x720\n720.m3u8", { url });
+    throw new Error("Unexpected AnimeOnsen request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, ctx);
+  assert.equal(streams.length, 2);
+  assert.equal(streams[0].quality, "1080p");
+  assert.equal(streams[0].anilistId, "16498");
+  assert.equal(streams[0].episodeNumber, 1);
+  assert.match(streams[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
+  assert.equal(streams[0].subtitles[0].format, "vtt");
+  assert.equal(proxyCalls.length, 3);
+});
+
+test("AnimeWorld India resolves exact season episode and Mystream HLS session", async () => {
+  const { getStreams, proxyCalls } = loadProvider("providers/anime/animeworldindia.js", async (url, init) => {
+    if (url.startsWith("https://anime-world.co/advanced-search/")) {
+      return response('<div class="col-span-1"><a href="/anime/fixture"><img src="/cover.jpg"><div class="font-medium line-clamp-2 mb-3">Fixture Anime</div></a></div></div>', { url });
+    }
+    if (url === "https://anime-world.co/anime/fixture") {
+      return response('var season_list = [{"episodes":{"all":[{"id":101,"metadata":{"number":"1"}}]}}]; var season_label = "Season";', { url });
+    }
+    if (url === "https://anime-world.co/wp-json/kiranime/v1/episode?id=101") {
+      return response('{"players":[{"type":"stream","url":"https://mystream.example/watch/abc","language":"english","server":"Mystream"}],"noplayer":[]}', { url });
+    }
+    if (url === "https://mystream.example/watch/abc") {
+      return response('<script>sniff("stream", "stream-code-1");</script>', { url, headers: { "set-cookie": "PHPSESSID=abc123; Path=/; HttpOnly" } });
+    }
+    if (url === "https://mystream.example/m3u8/stream-code-1/master.txt?s=1&cache=1") {
+      return response("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080\n1080.m3u8", { url });
+    }
+    throw new Error("Unexpected AnimeWorld India request " + url + " " + (init.method || "GET"));
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, ctx);
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].quality, "1080p");
+  assert.equal(streams[0].language, "english");
+  assert.equal(proxyCalls.length, 1);
+  assert.equal(proxyCalls[0].headers.Cookie, "PHPSESSID=abc123");
+});
+
+test("AnimeXin sends unknown inherited Kotlin hoster embeds through identity-bound RAW WebView", async () => {
+  const animeUrl = "https://animexin.dev/anime/fixture";
+  const episodeUrl = "https://animexin.dev/fixture-episode-1";
+  const embedUrl = "https://ok.ru/videoembed/123";
+  const { getStreams, nativeCalls } = loadProvider("providers/anime/animexin.js", async (url) => {
+    if (url === "https://animexin.dev/?s=Fixture%20Anime") {
+      return response('<div class="bsx"><a title="Fixture Anime" href="/anime/fixture"></a></div>', { url });
+    }
+    if (url === animeUrl) {
+      return response('<ul class="eplister"><li><a href="/fixture-episode-1">Episode 1</a></li></ul>', { url });
+    }
+    if (url === episodeUrl) return response('<iframe src="' + embedUrl + '"></iframe>', { url });
+    throw new Error("Unexpected AnimeXin request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, ctx);
+  assert.equal(nativeCalls.length, 1);
+  assert.equal(nativeCalls[0].provider, "animexin");
+  assert.equal(nativeCalls[0].anilistId, "16498");
+  assert.equal(nativeCalls[0].episodeNumber, 1);
+  assert.equal(nativeCalls[0].embedUrl, embedUrl);
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].type, "m3u8");
+});
+
+test("AnimeToki selects a Cloud/Drive file by episode and creates native range proxy", async () => {
+  const { getStreams, proxyCalls } = loadProvider("providers/anime/animetoki.js", async (url, init) => {
+    if (url === "https://animetoki.com/?s=Fixture%20Anime") {
+      return response('<li class="post-item"><h2 class="post-title"><a href="/fixture">Fixture Anime</a></h2></li>', { url });
+    }
+    if (url === "https://animetoki.com/fixture") {
+      return response('<a class="shortc-button" href="https://cloud.animetoki.com/folder">Sub</a>', { url });
+    }
+    if (url.startsWith("https://cloud.animetoki.com/") && init.method === "POST") {
+      return response({ node_index: "node-1", files: [{ id: "file-1", name: "Fixture Anime Episode 1.mp4", mimeType: "video/mp4" }] }, { url });
+    }
+    throw new Error("Unexpected AnimeToki request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, ctx);
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].type, "mp4");
+  assert.equal(streams[0].episodeNumber, 1);
+  assert.equal(proxyCalls.length, 1);
+  assert.match(proxyCalls[0].url, /cloud\.animetoki\.com\/\?a=download/);
+});
+
+test("AniZone resolves exact episode through Livewire page state and Vidstack HLS", async () => {
+  const searchHtml = '<div class="ani items"><div class="item"><a href="/anime/fixture"><span x-text="AnimeTitle">Fixture Anime</span></a><div x-data="animeDict: JSON.parse(\'{\\\"fixture\\\":{\\\"1\\\":\\\"Fixture Anime\\\",\\\"5\\\":\\\"Fixture Anime\\\"}}\'), anmSlug: \'fixture\'"></div></div></div>';
+  const episodeItems = '<div x-data="items: JSON.parse(\'[{\\\"slug\\\":\\\"1\\\",\\\"url\\\":\\\"/episode/1\\\",\\\"title_list\\\":{}}]\')"></div>';
+  const player = '<div x-data="vidstackPlayer: JSON.parse(\'{\\\"src\\\":\\\"https://media.example/master.m3u8\\\",\\\"subtitles\\\":[]}\')"></div>';
+  const { getStreams, proxyCalls } = loadProvider("providers/anime/anizone.js", async (url) => {
+    if (url === "https://anizone.to/anime?search=Fixture%20Anime&sort=title-asc") return response(searchHtml, { url });
+    if (url === "https://anizone.to/anime/fixture") return response(episodeItems, { url });
+    if (url === "https://anizone.to/episode/1") {
+      return response('<button wire:click="setVideo(0)" disabled><div class="text-lg">Vidstack</div></button>' + player, { url });
+    }
+    if (url === "https://media.example/master.m3u8") return response("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1280x720\n720.m3u8", { url });
+    throw new Error("Unexpected AniZone request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, ctx);
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].quality, "720p");
+  assert.equal(streams[0].anilistId, "16498");
+  assert.equal(proxyCalls.length, 1);
+});
+
+test("AniWaves signs episode AJAX with Kotlin simple-hash RC4 and proxies EchoVideo HLS", async () => {
+  const { getStreams, proxyCalls } = loadProvider("providers/anime/aniwaves.js", async (url) => {
+    if (url === "https://aniwaves.tv/filter?keyword=Fixture%20Anime") {
+      return response('<div class="ani items"><div class="item"><a class="name" href="/watch/fixture">Fixture Anime</a></div></div>', { url });
+    }
+    if (url === "https://aniwaves.tv/watch/fixture") return response('<div id="watch-main" data-id="42"></div>', { url });
+    if (url.startsWith("https://aniwaves.tv/ajax/episode/list/42?vrf=")) {
+      return response({ result: '<a data-num="1" data-ids="server-id"></a>' }, { url });
+    }
+    if (url === "https://aniwaves.tv/ajax/server/list?servers=server-id") {
+      return response({ result: '<div class="servers"><div class="type" data-type="sub"><ul><li data-link-id="link-1">Vidplay</li></ul></div></div>' }, { url });
+    }
+    if (url === "https://aniwaves.tv/ajax/sources?id=link-1&asi=0&autoPlay=0") {
+      return response({ result: { url: "https://play.echovideo.ru/embed-1/vid123" } }, { url });
+    }
+    if (url === "https://play.echovideo.ru/embed-1/getSources?id=vid123") {
+      return response({ sources: { streamUrl: "https://cdn.example/master.m3u8" }, tracks: [{ file: "https://subs.example/en.vtt", label: "English", kind: "captions" }] }, { url });
+    }
+    if (url === "https://cdn.example/master.m3u8") {
+      return response("#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1920x1080\n1080.m3u8", { url });
+    }
+    throw new Error("Unexpected AniWaves request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, ctx);
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].quality, "1080p");
+  assert.equal(streams[0].subtitles.length, 1);
+  assert.equal(streams[0].subtitles[0].format, "vtt");
+  assert.equal(proxyCalls.length, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(proxyCalls[0].options)), {
+    rewriteManifests: true,
+    decodeNumericHls: true,
+    appendEndList: true
+  });
+});
