@@ -92,11 +92,37 @@ test("AnimeGG, Animenosub, AnimeParadise and AnimeTake reject invalid AniList ca
 test("AnimeGG parses Kotlin videoSources object literals without changing values", () => {
   const { exports } = loadProvider("animegg");
   const sources = exports.parseSources(
-    "var videoSources = [{file:'https://cdn.example/1080.mp4',label:'1080p'},{file:'https://cdn.example/720.mp4',label:'720p'}];"
+    'var videoSources = [{file:"https://cdn.example/1080.mp4",label:"1080p"},{file:"https://cdn.example/720.mp4",label:"720p"}];'
   );
   assert.equal(sources.length, 2);
   assert.equal(sources[0].file, "https://cdn.example/1080.mp4");
   assert.equal(sources[1].label, "720p");
+});
+
+test("AnimeGG preserves each Kotlin subbed/dubbed tab's language identity", async () => {
+  const animeUrl = "https://www.animegg.org/anime/fixture";
+  const episodeUrl = "https://www.animegg.org/episode/1";
+  const { exports } = loadProvider("animegg", async (url) => {
+    if (url === animeUrl) return response('<a class="anm_det_pop" href="/episode/1">Episode 1</a>', { url });
+    if (url === episodeUrl) return response(
+      '<div class="tab-pane" id="subbed-Animegg"><iframe src="https://player.example/sub"></iframe></div>' +
+      '<div class="tab-pane" id="dubbed-Animegg"><iframe src="https://player.example/dub"></iframe></div>',
+      { url }
+    );
+    if (url === "https://player.example/sub") return response('<script>var videoSources = [{file:"https://cdn.example/sub.mp4",label:"1080p"}];</script>', { url });
+    if (url === "https://player.example/dub") return response('<script>var videoSources = [{file:"https://cdn.example/dub.mp4",label:"720p"}];</script>', { url });
+    throw new Error("Unexpected AnimeGG request: " + url);
+  });
+  const streams = await exports.getStreams("16498", "anime", 1, 1, {
+    title: "Fixture Anime",
+    providerMappings: { animegg: { url: animeUrl } },
+    preferredAudio: "sub"
+  });
+  assert.equal(streams.length, 2);
+  assert.deepEqual(streams.map((x) => x.language), ["sub", "dub"]);
+  assert.deepEqual(streams.map((x) => x.quality), ["1080p", "720p"]);
+  assert.ok(streams[0].name.includes("[SUBBED]"));
+  assert.ok(streams[1].name.includes("[DUBBED]"));
 });
 
 test("AnimeParadise maps the exact AniList episode, streamLink and subtitle tracks", async () => {
