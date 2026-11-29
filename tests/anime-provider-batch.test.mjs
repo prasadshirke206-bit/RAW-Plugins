@@ -240,3 +240,95 @@ test("AniWaves signs episode AJAX with Kotlin simple-hash RC4 and proxies EchoVi
   });
   assert.equal(proxyCalls[0].url, "https://subs.example/en.vtt");
 });
+
+
+test("AnimePahe maps API anime/episode sessions and delegates Kwik playback to native WebView", async () => {
+  const base = "https://animepahe.test";
+  const { getStreams, nativeCalls } = loadProvider("providers/anime/animepahe.js", async (url) => {
+    if (url.startsWith(base + "/api?m=search&q=")) {
+      return response({ items: [{ id: 321, session: "anime-session", title: "Fixture Anime" }] }, { url });
+    }
+    if (url === base + "/api?m=release&id=anime-session&sort=episode_asc&page=1") {
+      return response({ current_page: 1, last_page: 1, items: [{ anime_id: 321, session: "episode-session", episode_number: 1 }] }, { url });
+    }
+    if (url === base + "/play/anime-session/episode-session") {
+      return response('<div id="resolutionMenu"><button data-src="https://kwik.cx/e/fixture">Kwik · 1080p eng</button></div>', { url });
+    }
+    throw new Error("Unexpected AnimePahe request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, {
+    ...ctx,
+    providerMappings: { animepahe: { baseUrl: base } }
+  });
+  assert.equal(nativeCalls.length, 1);
+  assert.equal(nativeCalls[0].provider, "animepahe");
+  assert.equal(nativeCalls[0].anilistId, "16498");
+  assert.equal(nativeCalls[0].episodeNumber, 1);
+  assert.equal(nativeCalls[0].embedUrl, "https://kwik.cx/e/fixture");
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].quality, "1080p");
+  assert.equal(streams[0].language, "English");
+});
+
+test("AniWave AnikotoTheme flow uses configured mirror and native image-wrapper HLS relay", async () => {
+  const base = "https://aniwave.example";
+  const { getStreams, proxyCalls } = loadProvider("providers/anime/aniwave.js", async (url) => {
+    if (url === base + "/filter?keyword=Fixture%20Anime&page=1") {
+      return response('<a href="/watch/fixture">Fixture Anime</a>', { url });
+    }
+    if (url === base + "/watch/fixture") return response('<div data-id="site-id-1"></div>', { url });
+    if (url.startsWith(base + "/ajax/episode/list/site-id-1?vrf=")) {
+      return response({ result: '<a data-num="1" data-ids="server-1"></a>' }, { url });
+    }
+    if (url === base + "/ajax/server/list?servers=server-1") {
+      return response({ result: '<div class="type" data-type="Sub"><ul><li data-link-id="link-1">HD</li></ul></div>' }, { url });
+    }
+    if (url === base + "/ajax/server?get=link-1") {
+      return response({ result: { url: "https://cdn.example/aniwave-master.m3u8" } }, { url });
+    }
+    if (url === "https://cdn.example/aniwave-master.m3u8") {
+      return response("#EXTM3U\n#EXT-X-TARGETDURATION:8\n#EXTINF:8,\nsegment.ts", { url });
+    }
+    throw new Error("Unexpected AniWave request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, {
+    ...ctx,
+    providerMappings: { aniwave: { baseUrl: base } }
+  });
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].provider, "aniwave");
+  assert.equal(streams[0].anilistId, "16498");
+  assert.equal(streams[0].episodeNumber, 1);
+  assert.match(streams[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
+  assert.equal(proxyCalls.length, 1);
+  assert.equal(proxyCalls[0].url, "https://cdn.example/aniwave-master.m3u8");
+  assert.equal(proxyCalls[0].options.stripMode, "aniwave-image");
+});
+
+test("AV1Encodes resolves the requested season episode and binds native hoster streams to AniList identity", async () => {
+  const base = "https://av1.test";
+  const download = base + "/download/fixture/1/1920%20x%201080/episode1.mp4";
+  const { getStreams, nativeCalls } = loadProvider("providers/anime/av1encodes.js", async (url) => {
+    if (url === base + "/search?q=fixture%20anime&page=1") {
+      return response('<a href="/anime/fixture">Fixture Anime</a>', { url });
+    }
+    if (url === base + "/anime/fixture") return response('<div data-season="1"></div>', { url });
+    if (url === base + "/episodes/fixture/1/1920%20x%201080") {
+      return response([{ num: 1, href: download }], { url });
+    }
+    if (url === download) return response('<iframe id="anime-video-player" src="https://embed.example/watch/123"></iframe>', { url });
+    if (url === "https://embed.example/watch/123") return response("hoster player page", { url });
+    throw new Error("Unexpected AV1Encodes request " + url);
+  });
+  const streams = await getStreams("16498", "anime", 1, 1, {
+    ...ctx,
+    providerMappings: { av1encodes: { baseUrl: base } }
+  });
+  assert.equal(nativeCalls.length, 1);
+  assert.equal(nativeCalls[0].provider, "av1encodes");
+  assert.equal(nativeCalls[0].anilistId, "16498");
+  assert.equal(nativeCalls[0].episodeNumber, 1);
+  assert.equal(nativeCalls[0].embedUrl, "https://embed.example/watch/123");
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].quality, "1080p");
+});
