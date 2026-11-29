@@ -21,8 +21,8 @@ function setup() {
   const logs = [];
   const encoded = btoa('<iframe src="https://dood.example/e/demo123"></iframe>');
   const search = '<article><a class="tip" href="/anime/naruto/"><div class="tt">Naruto</div></a></article>';
-  const details = '<h1 class="entry-title">Naruto</h1>';
   const episodes = '<div class="eplister"><ul><li><a href="/anime/naruto/episode-1"><span class="epl-num">1</span></a></li></ul></div>';
+  const details = '<h1 class="entry-title">Naruto</h1>' + episodes;
   const player = '<ul class="mirror"><li><a data-em="' + encoded + '">Dood</a></li></ul>';
   const sandbox = {
     module: { exports: {} },
