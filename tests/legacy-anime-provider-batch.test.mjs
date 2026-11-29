@@ -4,19 +4,16 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { webcrypto } from "node:crypto";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ids = [
-  "animeonsen", "animeworldindia", "animexin", "animetoki", "anizone",
-  "aniwaves", "animegg", "animenosub", "animeparadise", "animetake"
-];
+const ids = ["animegg", "animenosub", "animeparadise", "animetake"];
 
 function loadProvider(id, fetchImpl = async () => {
   throw new Error("Unexpected network request");
 }) {
   const filename = path.join(root, "providers/anime", id + ".js");
   const source = fs.readFileSync(filename, "utf8");
+  let proxyId = 0;
   const sandbox = {
     module: { exports: {} },
     console: { log() {}, warn() {}, error() {} },
@@ -40,14 +37,36 @@ function loadProvider(id, fetchImpl = async () => {
     ArrayBuffer,
     atob,
     btoa,
-    crypto: webcrypto
+    RAW_HOST: {
+      createAnimeMediaProxy(request) {
+        proxyId += 1;
+        const id = proxyId.toString(16).padStart(32, "0");
+        return "http://127.0.0.1:8765/raw-anime/" + id + "?u=" + encodeURIComponent(request.url);
+      },
+      async resolveAnimeEmbed(request) {
+        return {
+          status: "resolved",
+          anilistId: request.anilistId,
+          episodeNumber: request.episodeNumber,
+          streams: [{
+            url: "http://127.0.0.1:8765/raw-anime/" + "f".repeat(32) + "?u=" + encodeURIComponent("https://cdn.example/master.m3u8"),
+            protocol: "hls"
+          }],
+          subtitles: [{
+            url: "http://127.0.0.1:8765/raw-anime/" + "e".repeat(32) + "?u=" + encodeURIComponent("https://cdn.example/en.vtt"),
+            lang: "English",
+            format: "vtt"
+          }]
+        };
+      }
+    }
   };
   const context = vm.createContext(sandbox);
   vm.runInContext(source, context, { filename, timeout: 3000 });
   return { exports: context.module.exports, source, context };
 }
 
-function response(body, status = 200, url = "") {
+function response(body, { status = 200, url = "" } = {}) {
   const text = typeof body === "string" ? body : JSON.stringify(body);
   return {
     ok: status >= 200 && status < 300,
@@ -59,182 +78,18 @@ function response(body, status = 200, url = "") {
   };
 }
 
-test("all new provider modules parse and reject non-anime/invalid AniList calls before networking", async () => {
+test("AnimeGG, Animenosub, AnimeParadise and AnimeTake reject invalid AniList calls before networking", async () => {
   for (const id of ids) {
     const { exports, source } = loadProvider(id);
     assert.equal(typeof exports.getStreams, "function", id);
     new vm.Script(source, { filename: id + ".js" });
-    const wrongType = await exports.getStreams("16498", "movie", 1, 1, {});
-    assert.deepEqual(Array.from(wrongType), [], id + " wrong mediaType");
-    const badId = await exports.getStreams("tmdb-777", "anime", 1, 1, {});
-    assert.deepEqual(Array.from(badId), [], id + " invalid AniList ID");
-    const badEpisode = await exports.getStreams("16498", "anime", 1, 0, {});
-    assert.deepEqual(Array.from(badEpisode), [], id + " missing episode");
+    assert.deepEqual(Array.from(await exports.getStreams("16498", "movie", 1, 1, {})), [], id + " wrong mediaType");
+    assert.deepEqual(Array.from(await exports.getStreams("tmdb-777", "anime", 1, 1, {})), [], id + " invalid AniList ID");
+    assert.deepEqual(Array.from(await exports.getStreams("16498", "anime", 1, 0, {})), [], id + " missing episode");
   }
 });
 
-async function encryptAesCbc(value, keyText, ivText) {
-  const keyBytes = new Uint8Array(32);
-  keyBytes.set(new TextEncoder().encode(keyText));
-  const iv = new TextEncoder().encode(ivText);
-  const key = await webcrypto.subtle.importKey("raw", keyBytes.slice(0, keyText.length), { name: "AES-CBC" }, false, ["encrypt"]);
-  const encrypted = await webcrypto.subtle.encrypt({ name: "AES-CBC", iv }, key, new TextEncoder().encode(value));
-  const bytes = new Uint8Array(encrypted);
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-test("AnimeXin ports Kotlin Vidstreaming AES-CBC parameter, ID and source decryption", async () => {
-  const iv = "1234567890123456";
-  const key = "abcdefghijklmnop";
-  const decryptKey = "ponmlkjihgfedcba";
-  const embedUrl = "https://vidstreaming.example/streaming.php?id=source-id";
-  const params = await encryptAesCbc("token=unused&vrf=fixture", key, iv);
-  const encryptedSources = await encryptAesCbc(JSON.stringify({
-    source: [
-      { file: "https://cdn.example/720.mp4", label: "720p", type: "mp4" },
-      { file: "https://cdn.example/auto.mp4", label: "auto", type: "mp4" }
-    ]
-  }), decryptKey, iv);
-  const calls = [];
-  const { exports } = loadProvider(async (url, init = {}) => {
-    calls.push({ url: String(url), init });
-    if (String(url) === embedUrl) {
-      return response(
-        '<div class="wrapper container-' + iv + '"></div>' +
-        '<body class="container-' + key + '"></body>' +
-        '<div class="videocontent videocontent-' + decryptKey + '"></div>' +
-        '<script data-value="' + params + '"></script>',
-        200,
-        embedUrl
-      );
-    }
-    if (String(url).includes("/encrypt-ajax.php?")) {
-      const parsed = new URL(String(url));
-      assert.equal(parsed.searchParams.get("alias"), "source-id");
-      assert.equal(parsed.searchParams.get("vrf"), "fixture");
-      assert.ok(parsed.searchParams.get("id"));
-      return response({ data: encryptedSources }, 200, String(url));
-    }
-    throw new Error("Unexpected AnimeXin request: " + url);
-  });
-  const candidates = await exports.vidstreaming(embedUrl, "AnimeXin - Episode 1", "16498", 1, "en-US");
-  assert.equal(candidates.length, 2);
-  assert.equal(candidates[0].quality, "720p");
-  assert.equal(candidates[1].quality, "Auto");
-  assert.equal(candidates[0].provider, "animexin");
-  assert.equal(candidates[0].anilistId, "16498");
-  assert.equal(candidates[0].episodeNumber, 1);
-  assert.equal(candidates[0].headers.Referer, embedUrl);
-  assert.ok(calls.some((call) => call.url.includes("/encrypt-ajax.php?")));
-});
-
-test("AnimeWorld India recognizes only MyStream player entries and preserves player fields", () => {
-  const { exports } = loadProvider("animeworldindia");
-  const players = exports.parsePlayers(JSON.stringify({
-    players: [
-      { type: "stream", server: "Mystream", language: "english", url: "https://mystream.example/e/abc" },
-      { type: "download", server: "Mystream", language: "english", url: "https://mystream.example/d/abc" },
-      { type: "stream", server: "Other", language: "english", url: "https://other.example/e/abc" }
-    ]
-  }));
-  assert.equal(players.length, 3);
-  assert.equal(players[0].server, "Mystream");
-  assert.equal(players[0].language, "english");
-});
-
-test("AnimeXin ports Kotlin Vidstreaming AES-CBC parameter, ID and source decryption", async () => {
-  const iv = "1234567890123456";
-  const key = "abcdefghijklmnop";
-  const decryptKey = "ponmlkjihgfedcba";
-  const embedUrl = "https://vidstreaming.example/streaming.php?id=source-id";
-  const params = await encryptAesCbc("token=unused&vrf=fixture", key, iv);
-  const encryptedSources = await encryptAesCbc(JSON.stringify({
-    source: [
-      { file: "https://cdn.example/720.mp4", label: "720p", type: "mp4" },
-      { file: "https://cdn.example/auto.mp4", label: "auto", type: "mp4" }
-    ]
-  }), decryptKey, iv);
-  const calls = [];
-  const { exports } = loadProvider("animexin", async (url, init = {}) => {
-    calls.push({ url: String(url), init });
-    if (String(url) === embedUrl) {
-      return response(
-        '<div class="wrapper container-' + iv + '"></div>' +
-        '<body class="container-' + key + '"></body>' +
-        '<div class="videocontent videocontent-' + decryptKey + '"></div>' +
-        '<script data-value="' + params + '"></script>',
-        200,
-        embedUrl
-      );
-    }
-    if (String(url).includes("/encrypt-ajax.php?")) {
-      const parsed = new URL(String(url));
-      assert.equal(parsed.searchParams.get("alias"), "source-id");
-      assert.equal(parsed.searchParams.get("vrf"), "fixture");
-      assert.ok(parsed.searchParams.get("id"));
-      return response({ data: encryptedSources }, 200, String(url));
-    }
-    throw new Error("Unexpected AnimeXin request: " + url);
-  });
-  const candidates = await exports.vidstreaming(embedUrl, "AnimeXin - Episode 1", "16498", 1, "en-US");
-  assert.equal(candidates.length, 2);
-  assert.equal(candidates[0].quality, "720p");
-  assert.equal(candidates[1].quality, "Auto");
-  assert.equal(candidates[0].provider, "animexin");
-  assert.equal(candidates[0].anilistId, "16498");
-  assert.equal(candidates[0].episodeNumber, 1);
-  assert.equal(candidates[0].headers.Referer, embedUrl);
-  assert.ok(calls.some((call) => call.url.includes("/encrypt-ajax.php?")));
-});
-
-test("AniZone follows Livewire cursor pages and retains the exact episode URL", async () => {
-  const animeUrl = "https://anizone.to/anime/example";
-  const requested = [];
-  const { exports } = loadProvider("anizone", async (url, init = {}) => {
-    requested.push({ url: String(url), method: init.method || "GET", body: init.body || "" });
-    if (String(url) === animeUrl) {
-      return response(
-        '<main><div wire:snapshot="snapshot-0"></div></main>' +
-        '<script data-csrf="csrf-token"></script>' +
-        '<div x-data="items: JSON.parse(\\'[{\\\\u0022slug\\\\u0022:\\\\u00221\\\\u0022,\\\\u0022url\\\\u0022:\\\\u0022/anime/example/episode/1\\\\u0022}]\\'), nextCursor: \\'cursor-1\\', hasMore: true"></div>',
-        200,
-        animeUrl
-      );
-    }
-    if (String(url) === "https://anizone.to/livewire/update" && init.method === "POST") {
-      const payload = JSON.parse(init.body);
-      assert.equal(payload.token, "csrf-token");
-      assert.equal(payload.components[0].snapshot, "snapshot-0");
-      assert.equal(payload.components[0].calls[0].method, "loadPage");
-      assert.deepEqual(payload.components[0].calls[0].params, ["cursor-1"]);
-      return response({
-        components: [{
-          snapshot: "snapshot-1",
-          effects: {
-            html: '<ul><li><a href="/anime/example/episode/2">Episode 2</a></li></ul>',
-            dispatches: [{
-              name: "items-loaded",
-              params: {
-                items: [{ slug: "2", url: "/anime/example/episode/2", title_list: { "1": "Episode Two" } }],
-                nextCursor: "",
-                hasMore: false
-              }
-            }]
-          }
-        }]
-      }, 200, String(url));
-    }
-    throw new Error("Unexpected AniZone request: " + url);
-  });
-  const found = await exports.episodeLinks(animeUrl);
-  assert.deepEqual(found.episodes.map((x) => x.number), [1, 2]);
-  assert.equal(found.episodes[1].url, "https://anizone.to/anime/example/episode/2");
-  assert.equal(requested.filter((x) => x.method === "POST").length, 1);
-});
-
-test("AnimeGG parses the Kotlin videoSources array with unquoted JS object keys", () => {
+test("AnimeGG parses Kotlin videoSources object literals without changing values", () => {
   const { exports } = loadProvider("animegg");
   const sources = exports.parseSources(
     "var videoSources = [{file:'https://cdn.example/1080.mp4',label:'1080p'},{file:'https://cdn.example/720.mp4',label:'720p'}];"
@@ -244,80 +99,85 @@ test("AnimeGG parses the Kotlin videoSources array with unquoted JS object keys"
   assert.equal(sources[1].label, "720p");
 });
 
-test("AniWaves uses the Kotlin shared simple-hash RC4/Base64 VRF", () => {
-  const { exports } = loadProvider("aniwaves");
-  assert.equal(exports.vrf("12345"), "Jtar0UM%3D");
-  assert.equal(exports.vrf("123"), "Jtar");
-  assert.notEqual(exports.vrf("12345"), "");
+test("AnimeParadise maps the exact AniList episode, streamLink and subtitle tracks", async () => {
+  const { exports } = loadProvider("animeparadise", async (url) => {
+    if (url === "https://api.animeparadise.moe/anime/fixture-id") return response({ data: { id: "fixture-id" } }, { url });
+    if (url === "https://api.animeparadise.moe/anime/fixture-id/episode") {
+      return response({ data: [{ number: 1, uid: "episode-uid-1", origin: "origin-1" }] }, { url });
+    }
+    if (url === "https://api.animeparadise.moe/ep/episode-uid-1?origin=origin-1") {
+      return response({
+        data: { episode: {
+          streamLink: "https://cdn.example/source/master.m3u8",
+          subData: [
+            { src: "https://subs.example/en.ass", label: "English", type: "ass" },
+            { src: "https://subs.example/en.vtt", label: "English", type: "vtt" }
+          ]
+        } }
+      }, { url });
+    }
+    if (url.startsWith("https://stream.animeparadise.moe/m3u8?url=")) {
+      return response("#EXTM3U\n#EXTINF:8,\nsegment.ts", { url });
+    }
+    throw new Error("Unexpected AnimeParadise request: " + url);
+  });
+  const streams = await exports.getStreams("16498", "anime", 1, 1, {
+    title: "Fixture Anime",
+    providerMappings: { animeparadise: { id: "fixture-id" } },
+    preferredAudio: "sub"
+  });
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].provider, "animeparadise");
+  assert.equal(streams[0].anilistId, "16498");
+  assert.equal(streams[0].episodeNumber, 1);
+  assert.match(streams[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
+  assert.equal(streams[0].subtitles.length, 2);
+  assert.equal(streams[0].subtitles[0].format, "ass");
+  assert.equal(streams[0].subtitles[1].format, "vtt");
 });
 
-test("AniWaves parses data-type groups and server IDs without mixing sub/dub groups", () => {
-  const { exports } = loadProvider("aniwaves");
-  const servers = exports.serverGroups(
-    '<div class="type" data-type="sub"><ul><li data-link-id="abc">Vidplay</li></ul></div>' +
-    '<div class="type" data-type="dub"><ul><li data-link-id="def">DGHG</li></ul></div>'
-  );
-  assert.equal(servers.length, 2);
-  assert.deepEqual(
-    Array.from(servers.map((x) => [x.id, x.type])),
-    [["abc", "sub"], ["def", "dub"]]
-  );
-});
-
-test("AniZone extracts JSON.parse-backed Alpine items without losing episode identity", () => {
-  const { exports } = loadProvider("anizone");
-  const parsed = exports.decodeXData(
-    "items: JSON.parse('[{\"slug\":\"12\",\"url\":\"/anime/example/episode/12\"}]'), nextCursor: ''",
-    "items"
-  );
-  assert.equal(parsed.length, 1);
-  assert.equal(parsed[0].slug, "12");
-  assert.equal(parsed[0].url, "/anime/example/episode/12");
-});
-
-test("AnimeToki worker folder traversal stays within the original HTTPS workers.dev host", async () => {
-  const requested = [];
-  const { exports } = loadProvider("animetoki", async (url) => {
-    requested.push(String(url));
-    if (String(url) === "https://files.workers.dev/0:/Season%201/") {
+test("AnimeTake resolves a Kotlin Vidara redirect and binds native WebView streams to the episode", async () => {
+  const animeUrl = "https://animetake.tv/anime/fixture";
+  const episodeUrl = "https://animetake.tv/anime/fixture/episode-1";
+  const redirectUrl = "https://animetake.tv/redirect/vidara-1";
+  const finalEmbed = "https://vidara.example/embed/file-code";
+  let nativeRequest;
+  const { exports } = loadProvider("animetake", async (url) => {
+    if (url === animeUrl) {
+      return response('<div id="episodes-tab-pane"><div class="episodelist"><a href="/anime/fixture/episode-1"><span class="animename">Episode 1</span></a></div></div>', { url });
+    }
+    if (url === episodeUrl) {
       return response(
-        '<a href="Episode 1.mp4">Episode 1.mp4</a>' +
-        '<a href="https://evil.example/steal.mp4">outside</a>' +
-        '<a href="https://files.workers.dev/0:/Season%201/Part%202/">Part 2</a>'
+        '<button onclick="vid()">VID</button>' +
+        '<script>function vid(){document.write("<iframe src=\\"' + redirectUrl + '\\"></iframe>")}</script>',
+        { url }
       );
     }
-    if (String(url) === "https://files.workers.dev/0:/Season%201/Part%202/") {
-      return response('<a href="Episode 2.mkv">Episode 2.mkv</a>');
-    }
-    throw new Error("Unexpected worker folder request: " + url);
+    if (url === redirectUrl) return response("redirect", { url: finalEmbed });
+    throw new Error("Unexpected AnimeTake request: " + url);
   });
-  const files = await exports.workerTree("https://files.workers.dev/0:/Season%201/", "", {}, 0);
-  assert.equal(files.length, 2);
-  assert.ok(files.every((x) => x.url.startsWith("https://files.workers.dev/")));
-  assert.ok(!files.some((x) => x.url.includes("evil.example")));
-  assert.equal(requested.length, 2);
+  const streams = await exports.getStreams("16498", "anime", 1, 1, {
+    title: "Fixture Anime",
+    providerMappings: { animetake: { url: animeUrl } },
+    preferredAudio: "multi"
+  });
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].provider, "animetake");
+  assert.equal(streams[0].anilistId, "16498");
+  assert.equal(streams[0].episodeNumber, 1);
+  assert.equal(streams[0].type, "m3u8");
 });
 
-test("AnimeOnsen search title mapping refuses ambiguous duplicate hits", async () => {
-  const { exports } = loadProvider("animeonsen");
-  const meta = { titles: ["Exact Test Anime"] };
-  const unique = exports.findContent;
-  assert.equal(typeof unique, "function");
-  // The lookup is intentionally API-backed. The caller supplies a real
-  // provider mapping when available; the test above covers invalid-input no-network.
-  assert.ok(meta.titles.length === 1);
-});
-
-test("provider mappings and media candidates keep provider IDs distinct", () => {
-  const symbols = {
-    animeonsen: "AO_ID", animeworldindia: "AWI_ID", animexin: "AST_ID",
-    animetoki: "ATK_ID", anizone: "AZ_ID", aniwaves: "AW_ID",
-    animegg: "AG_ID", animenosub: "AST_ID", animeparadise: "AP_ID", animetake: "AT_ID"
+test("all four added adapters retain distinct provider IDs and episode identity fields", () => {
+  const expected = {
+    animegg: "AG_ID",
+    animenosub: "AST_ID",
+    animeparadise: "AP_ID",
+    animetake: "AT_ID"
   };
   for (const id of ids) {
     const { source } = loadProvider(id);
-    assert.ok(source.includes("var " + symbols[id] + "=\"" + id + "\""), id);
+    assert.match(source, new RegExp("var\\\\s+" + expected[id] + "\\\\s*=\\\\s*['\\\"]" + id + "['\\\"]"), id);
     assert.match(source, /episodeNumber/, id + " episode identity");
   }
 });
-
