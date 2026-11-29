@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { webcrypto } from "node:crypto";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ids = [
@@ -38,7 +39,8 @@ function loadProvider(id, fetchImpl = async () => {
     Uint8Array,
     ArrayBuffer,
     atob,
-    btoa
+    btoa,
+    crypto: webcrypto
   };
   const context = vm.createContext(sandbox);
   vm.runInContext(source, context, { filename, timeout: 3000 });
@@ -69,6 +71,63 @@ test("all new provider modules parse and reject non-anime/invalid AniList calls 
     const badEpisode = await exports.getStreams("16498", "anime", 1, 0, {});
     assert.deepEqual(Array.from(badEpisode), [], id + " missing episode");
   }
+});
+
+async function encryptAesCbc(value, keyText, ivText) {
+  const keyBytes = new Uint8Array(32);
+  keyBytes.set(new TextEncoder().encode(keyText));
+  const iv = new TextEncoder().encode(ivText);
+  const key = await webcrypto.subtle.importKey("raw", keyBytes.slice(0, keyText.length), { name: "AES-CBC" }, false, ["encrypt"]);
+  const encrypted = await webcrypto.subtle.encrypt({ name: "AES-CBC", iv }, key, new TextEncoder().encode(value));
+  const bytes = new Uint8Array(encrypted);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+test("AnimeXin ports Kotlin Vidstreaming AES-CBC parameter, ID and source decryption", async () => {
+  const iv = "1234567890123456";
+  const key = "abcdefghijklmnop";
+  const decryptKey = "ponmlkjihgfedcba";
+  const embedUrl = "https://vidstreaming.example/streaming.php?id=source-id";
+  const params = await encryptAesCbc("token=unused&vrf=fixture", key, iv);
+  const encryptedSources = await encryptAesCbc(JSON.stringify({
+    source: [
+      { file: "https://cdn.example/720.mp4", label: "720p", type: "mp4" },
+      { file: "https://cdn.example/auto.mp4", label: "auto", type: "mp4" }
+    ]
+  }), decryptKey, iv);
+  const calls = [];
+  const { exports } = loadProvider(async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    if (String(url) === embedUrl) {
+      return response(
+        '<div class="wrapper container-' + iv + '"></div>' +
+        '<body class="container-' + key + '"></body>' +
+        '<div class="videocontent videocontent-' + decryptKey + '"></div>' +
+        '<script data-value="' + params + '"></script>',
+        200,
+        embedUrl
+      );
+    }
+    if (String(url).includes("/encrypt-ajax.php?")) {
+      const parsed = new URL(String(url));
+      assert.equal(parsed.searchParams.get("alias"), "source-id");
+      assert.equal(parsed.searchParams.get("vrf"), "fixture");
+      assert.ok(parsed.searchParams.get("id"));
+      return response({ data: encryptedSources }, 200, String(url));
+    }
+    throw new Error("Unexpected AnimeXin request: " + url);
+  });
+  const candidates = await exports.vidstreaming(embedUrl, "AnimeXin - Episode 1", "16498", 1, "en-US");
+  assert.equal(candidates.length, 2);
+  assert.equal(candidates[0].quality, "720p");
+  assert.equal(candidates[1].quality, "Auto");
+  assert.equal(candidates[0].provider, "animexin");
+  assert.equal(candidates[0].anilistId, "16498");
+  assert.equal(candidates[0].episodeNumber, 1);
+  assert.equal(candidates[0].headers.Referer, embedUrl);
+  assert.ok(calls.some((call) => call.url.includes("/encrypt-ajax.php?")));
 });
 
 test("AnimeWorld India recognizes only MyStream player entries and preserves player fields", () => {
