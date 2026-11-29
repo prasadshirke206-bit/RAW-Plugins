@@ -94,11 +94,11 @@ async function raAniListMeta(id, context) {
 }
 function raRowAniListId(row) {
   var direct = row && (row.anilist_id || row.anilistId || row.anilist);
-  if (direct != null && /^[1-9]\\d*$/.test(String(direct))) return String(direct);
+  if (direct != null && /^[1-9]\d*$/.test(String(direct))) return String(direct);
   var cover = row && row.cover_image || {};
   var urls = [cover.extra_large, cover.large, cover.medium];
   for (var i = 0; i < urls.length; i++) {
-    var match = String(urls[i] || "").match(/\\/bx(\\d+)-/i);
+    var match = String(urls[i] || "").match(/\/bx(\d+)-/i);
     if (match) return match[1];
   }
   return "";
