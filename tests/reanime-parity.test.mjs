@@ -87,8 +87,14 @@ test("ReAnime follows AniList → exact episode → FlixCloud token/stream and R
     if (url === "https://reanime.to/api/v1/search?limit=36&offset=0&q=ReAnime%20Fixture") {
       return response({
         limit: 36, offset: 0, total: 1,
-        results: [{ anime_id: "fixture-slug", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" } }]
+        results: [
+          { anime_id: "fixture-wrong", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" } },
+          { anime_id: "fixture-slug", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" }, cover_image: { extra_large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-fixture.jpg" } }
+        ]
       }, { url });
+    }
+    if (url === "https://reanime.to/api/v1/anime/fixture-wrong") {
+      return response({ anime_id: "fixture-wrong", anilist_id: 99999 }, { url });
     }
     if (url === "https://reanime.to/api/v1/anime/fixture-slug") {
       return response({ anime_id: "fixture-slug", anilist_id: 16498, subbed: 12, dubbed: 8 }, { url });
@@ -142,15 +148,18 @@ test("ReAnime follows AniList → exact episode → FlixCloud token/stream and R
     throw new Error("Unexpected ReAnime request: " + url);
   });
 
-  const candidates = await exports.getStreams("16498", "anime", 1, 5, {
+  const candidates = await exports.getStreams("16498", "anime", 1, 999, {
     title: "ReAnime Fixture",
-    titles: ["ReAnime Fixture"]
+    titles: ["ReAnime Fixture"],
+    absoluteEpisode: 999,
+    absoluteEpisodeMappingSource: "fixture-cross-season-map",
+    seasonEpisode: 5
   });
   assert.equal(candidates.length, 1);
   const candidate = candidates[0];
   assert.equal(candidate.provider, "reanime");
   assert.equal(candidate.anilistId, "16498");
-  assert.equal(candidate.episodeNumber, 5);
+  assert.equal(candidate.episodeNumber, 999);
   assert.equal(candidate.type, "m3u8");
   assert.equal(candidate.quality, "Auto");
   assert.equal(candidate.introStart, 3);
