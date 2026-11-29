@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
+import { webcrypto } from "node:crypto";
 
 function response(body, { status = 200, url = "", headers = {} } = {}) {
   const raw = typeof body === "string" ? body : JSON.stringify(body);
@@ -31,6 +32,7 @@ function loadProvider(file, fetchImpl) {
     URLSearchParams,
     TextEncoder,
     TextDecoder,
+    crypto: webcrypto,
     Uint8Array,
     ArrayBuffer,
     Promise,
@@ -139,29 +141,51 @@ test("AnimeWorld India resolves exact season episode and Mystream HLS session", 
   assert.equal(proxyCalls[0].headers.Cookie, "PHPSESSID=abc123");
 });
 
-test("AnimeXin sends unknown inherited Kotlin hoster embeds through identity-bound RAW WebView", async () => {
-  const animeUrl = "https://animexin.dev/anime/fixture";
-  const episodeUrl = "https://animexin.dev/fixture-episode-1";
-  const embedUrl = "https://ok.ru/videoembed/123";
-  const { getStreams, nativeCalls } = loadProvider("providers/anime/animexin.js", async (url) => {
-    if (url === "https://animexin.dev/?s=Fixture%20Anime") {
-      return response('<div class="bsx"><a title="Fixture Anime" href="/anime/fixture"></a></div>', { url });
-    }
-    if (url === animeUrl) {
-      return response('<ul class="eplister"><li><a href="/fixture-episode-1">Episode 1</a></li></ul>', { url });
-    }
-    if (url === episodeUrl) return response('<iframe src="' + embedUrl + '"></iframe>', { url });
-    throw new Error("Unexpected AnimeXin request " + url);
-  });
-  const streams = await getStreams("16498", "anime", 1, 1, ctx);
-  assert.equal(nativeCalls.length, 1);
-  assert.equal(nativeCalls[0].provider, "animexin");
-  assert.equal(nativeCalls[0].anilistId, "16498");
-  assert.equal(nativeCalls[0].episodeNumber, 1);
-  assert.equal(nativeCalls[0].embedUrl, embedUrl);
-  assert.equal(streams.length, 1);
-  assert.equal(streams[0].type, "m3u8");
+async function encryptAesCbc(value,keyText,ivText){
+ const key=await webcrypto.subtle.importKey("raw",new TextEncoder().encode(keyText),{name:"AES-CBC"},false,["encrypt"]);
+ const encrypted=await webcrypto.subtle.encrypt({name:"AES-CBC",iv:new TextEncoder().encode(ivText)},key,new TextEncoder().encode(value));
+ return Buffer.from(new Uint8Array(encrypted)).toString("base64");
+}
+
+test("AnimeXin follows the Kotlin AnimeStream API and decrypts Vidstreaming AES-CBC sources", async () => {
+ const base="https://anime.uniquestream.net",embed="https://vidstreaming.example/streaming.php?id=source-id";
+ const iv="1234567890123456",secret="abcdefghijklmnop",decryptKey="ponmlkjihgfedcba";
+ const dataValue=await encryptAesCbc("token=unused&vrf=fixture",secret,iv);
+ const encryptedPayload=await encryptAesCbc(JSON.stringify({source:[{file:"https://cdn.example/1080.mp4",label:"1080p",type:"mp4"}]}),decryptKey,iv);
+ const {getStreams,proxyCalls,fetchCalls}=loadProvider("providers/anime/animexin.js",async(url)=>{
+  if(url===base+"/api/v1/series/series-1")return response({seasons:[{content_id:"season-1",season_number:1,episode_count:1}],url});
+  if(url===base+"/api/v1/season/season-1/episodes?limit=20&page=1")return response([{content_id:"episode-1",episode_number:1}],{url});
+  if(url===base+"/api/v1/episode/episode-1/media/hls/ja-JP")return response({hls:{locale:"ja-JP",playlist:embed},versions:{hls:[]}},{url});
+  if(url===embed)return response(
+   '<div class="wrapper container-'+iv+'"></div>'+
+   '<body class="container-'+secret+'"></body>'+
+   '<div class="videocontent videocontent-'+decryptKey+'"></div>'+
+   '<script data-value="'+dataValue+'"></script>',
+   {url}
+  );
+  if(url.startsWith("https://vidstreaming.example/encrypt-ajax.php?")){
+   const parsed=new URL(url);
+   assert.equal(parsed.searchParams.get("alias"),"source-id");
+   assert.equal(parsed.searchParams.get("vrf"),"fixture");
+   return response({data:encryptedPayload},{url});
+  }
+  throw new Error("Unexpected AnimeXin request: "+url);
+ });
+ const streams=await getStreams("16498","anime",1,1,{
+  title:"Fixture Anime",titles:["Fixture Anime"],providerMappings:{animexin:{contentId:"series-1"}},preferredAudio:"sub"
+ });
+ assert.equal(streams.length,1);
+ assert.equal(streams[0].provider,"animexin");
+ assert.equal(streams[0].anilistId,"16498");
+ assert.equal(streams[0].episodeNumber,1);
+ assert.equal(streams[0].quality,"1080p");
+ assert.equal(streams[0].type,"mp4");
+ assert.match(streams[0].url,/^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
+ assert.ok(fetchCalls.some(x=>x.url===base+"/api/v1/series/series-1"));
+ assert.ok(fetchCalls.some(x=>x.url===embed));
+ assert.equal(proxyCalls.length,1);
 });
+
 
 test("AnimeToki selects a Cloud/Drive file by episode and creates native range proxy", async () => {
   const { getStreams, proxyCalls } = loadProvider("providers/anime/animetoki.js", async (url, init) => {
