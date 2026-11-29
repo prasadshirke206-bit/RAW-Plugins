@@ -167,7 +167,7 @@ test("provider mappings and media candidates keep provider IDs distinct", () => 
   };
   for (const id of ids) {
     const { source } = loadProvider(id);
-    assert.match(source, new RegExp("var\\\\s+" + symbols[id] + "\\\\s*=\\\\s*[\"']" + id + "[\"']"), id);
+    assert.ok(source.includes("var " + symbols[id] + "=\"" + id + "\""), id);
     assert.match(source, /episodeNumber/, id + " episode identity");
   }
 });
