@@ -77,7 +77,7 @@ These four entries remain catalogue-enabled by user decision but are still imple
 
 ## Kotlin source inventory
 
-The repository contains **27 original anime provider classes** and **76 Kotlin files** across the two anime source trees (`anime/providers/` and `src/eu/kanade/tachiyomi/animeextension/`). These include DTOs, filters, extractor classes, browser resolvers, and loopback proxy helpers—not just the top-level provider classes.
+The repository contains **33 anime provider catalogue entries** and **76 Kotlin files** across the two anime source trees (`anime/providers/` and `src/eu/kanade/tachiyomi/animeextension/`). These include DTOs, filters, extractor classes, browser resolvers, and loopback proxy helpers—not just the top-level provider classes.
 
 Do not mass-delete every `.kt` file in the repository. The root also contains shared extractor/library Kotlin sources used by the original extension sources. Remove anime Kotlin source only after its corresponding parity gate passes, and do not delete unrelated movie/TV or shared source code as part of an anime-only migration.
 
