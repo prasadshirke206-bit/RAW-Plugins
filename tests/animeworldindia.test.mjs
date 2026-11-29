@@ -167,3 +167,14 @@ test("AnimeWorldIndia rejects invalid invocation before making network requests"
   assert.deepEqual(Array.from(await api.getStreams("20", "anime", 1, 0, {})), []);
   assert.equal(calls.length, 0);
 });
+
+
+test("AnimeWorldIndia uses the Kotlin integer-parse fallback for malformed episode numbers", () => {
+  const sandbox = { module: { exports: {} }, console: { log() {} }, URL };
+  vm.runInNewContext(source, sandbox);
+  const rows = [{ episodes: { all: [
+    { id: 2, metadata: { number: "1.5", title: "Fallback episode two" } },
+    { id: 1, metadata: { number: "1", title: "Episode one" } }
+  ] } }];
+  assert.equal(sandbox.module.exports.__test.exactEpisode(rows, 2).id, 2);
+});
