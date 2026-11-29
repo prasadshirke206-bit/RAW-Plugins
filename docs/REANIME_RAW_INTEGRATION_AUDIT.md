@@ -36,13 +36,15 @@ The ReAnime-only runs fail before any FlixCloud embed or native proxy work:
 The provider branch now addresses these two pre-extraction failures:
 
 1. Search no longer assumes an exact title must produce one site slug. It collects exact-title catalogue candidates, checks each candidate's detail endpoint, and accepts only a detail record whose `anilist_id` exactly equals the selected AniList ID. AniList IDs exposed in result metadata or `/bx{AniListId}-...` cover-image paths are used as ordering hints only; detail metadata remains the final check.
-2. Episode lookup first tries an explicitly provenance-backed absolute episode number. If that exact episode is absent from this ReAnime catalogue entry, it retries the exact season-local number. The provider still returns the host-requested canonical `episodeNumber` in its candidate so RAW's identity validator remains unchanged; only the upstream ReAnime episode/server lookup uses the selected site episode's `episodeId`.
+2. If multiple site slugs carry the same AniList ID, the resolver fetches each verified slug's episode list and uses exact episode availability to disambiguate. It prefers a provenance-backed absolute-episode match; otherwise it uses the exact season-local episode. It fails closed when multiple slugs still contain the same requested episode and no unique identity hint exists.
+3. Episode lookup first tries an explicitly provenance-backed absolute episode number. If that exact episode is absent from this ReAnime catalogue entry, it retries the exact season-local number. The provider still returns the host-requested canonical `episodeNumber` in its candidate so RAW's identity validator remains unchanged; only the upstream ReAnime episode/server lookup uses the selected site episode's `episodeId`.
 
 **Required small RAW Android companion change:** `RawPluginCallContextFactory` must pass the canonical season-local episode separately as `seasonEpisode`, while leaving the existing `episode` / `episodeNumber` fields untouched for the host's canonical absolute-episode contract. The accompanying patch updates that factory and its unit test. It does not change movie/TV calls or the native proxy.
 
 ### Validation status after the correction
 
-- GitHub manifest/test suite has a ReAnime duplicate-title fixture and a cross-season absolute-to-local episode fallback fixture.
+- GitHub manifest/test suite has ReAnime fixtures for different-AniList duplicate titles, duplicate slugs sharing the same AniList ID, exact episode-based slug selection, and cross-season absolute-to-local episode fallback.
+- Latest GitHub Actions run: 98 tests passed, 0 failed.
 - The current code changes are committed to the open ReAnime-only test PR. A passing workflow run for these latest commits and Android/device playback are still required; the earlier green workflow runs predate these resolver changes.
 - The Android companion patch applies cleanly to the `RAWoriginal` project snapshot, but the Android Gradle test/build has not been run here.
 
