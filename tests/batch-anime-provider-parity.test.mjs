@@ -118,8 +118,8 @@ test("AniWaves parses data-type groups and server IDs without mixing sub/dub gro
 test("AniZone extracts JSON.parse-backed Alpine items without losing episode identity", () => {
   const { exports } = loadProvider("anizone");
   const parsed = exports.decodeXData(
-    "items",
-    "items: JSON.parse('[{\"slug\":\"12\",\"url\":\"/anime/example/episode/12\"}]'), nextCursor: ''"
+    "items: JSON.parse('[{\"slug\":\"12\",\"url\":\"/anime/example/episode/12\"}]'), nextCursor: ''",
+    "items"
   );
   assert.equal(parsed.length, 1);
   assert.equal(parsed[0].slug, "12");
