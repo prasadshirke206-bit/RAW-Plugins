@@ -408,7 +408,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     var configured = context.providerMappings && context.providerMappings[ANIWAVE_ID] || {};
     var mirrors = configured.mirrors || (configured.baseUrl ? [configured.baseUrl] : (context.baseUrl ? [context.baseUrl] : ANIWAVE_MIRRORS));
     if (!Array.isArray(mirrors) || !mirrors.length) {
-      console.log("[AniWave] no configured mirror; the original AniWave service is discontinued and replacement domains are not assumed");
+      console.log("[AniWave] no valid HTTPS mirror is configured");
       return [];
     }
     ANIWAVE_MIRRORS = mirrors.map(function (x) { return String(x || "").replace(/\/+$/, ""); }).filter(function (x) { return /^https:\/\//i.test(x); });
