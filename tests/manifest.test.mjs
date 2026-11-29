@@ -12,7 +12,7 @@ const existingMovieTvIds = [
   "bingr", "movy", "4khdhub", "hdhub4u", "bollyflix",
   "cinevood", "freekz", "net77", "uhdmovies", "vegamovies"
 ];
-const implementedAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime","animeonsen"];
+const implementedAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime","animeonsen","animeworldindia","animexin","animetoki","anizone","aniwaves"];
 const pendingAnimeIds = ["anilab","animepahe","aniwave","av1encodes"];
 const animeIds = [...implementedAnimeIds, ...pendingAnimeIds];
 const enabledAnimeIds = ["reanime"];
@@ -129,4 +129,16 @@ test("AnimeOnsen is present as an independent disabled AniList plugin", () => {
   assert.deepEqual(provider.supportedTypes, ["anime"]);
   assert.equal(provider.filename, "providers/anime/animeonsen.js");
   assert.equal(provider.enabled, false);
+});
+
+
+test("the AnimeWorld India and four-provider batch is registered but disabled", () => {
+  const expected = ["animeworldindia", "animexin", "animetoki", "anizone", "aniwaves"];
+  for (const id of expected) {
+    const provider = manifest.providers.find((item) => item.id === id);
+    assert.ok(provider, id + " manifest entry");
+    assert.deepEqual(provider.supportedTypes, ["anime"]);
+    assert.equal(provider.filename, "providers/anime/" + id + ".js");
+    assert.equal(provider.enabled, false, id + " remains disabled until native playback acceptance");
+  }
 });
