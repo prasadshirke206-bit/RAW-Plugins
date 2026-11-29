@@ -22,7 +22,10 @@ const providerFiles = [
   "providers/anime/animotvslash.js",
   "providers/anime/anineko.js",
   "providers/anime/animesaga.js",
-  "providers/anime/anitusk.js"
+  "providers/anime/anitusk.js",
+  "providers/anime/animexin.js",
+  "providers/anime/anizone.js",
+  "providers/anime/aniwaves.js"
 ];
 
 function encryptEmbedSeekForTest(payload) {
