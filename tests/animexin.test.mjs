@@ -18,6 +18,7 @@ function response(body, status = 200) {
 }
 function setup() {
   const calls = [];
+  const logs = [];
   const encoded = btoa('<iframe src="https://dood.example/e/demo123"></iframe>');
   const search = '<article><a class="tip" href="/anime/naruto/"><div class="tt">Naruto</div></a></article>';
   const details = '<h1 class="entry-title">Naruto</h1>';
@@ -35,7 +36,7 @@ function setup() {
     ArrayBuffer,
     atob,
     btoa,
-    console: { log() {}, warn() {}, error() {} },
+    console: { log(...args) { logs.push(args.join(" ")); }, warn() {}, error() {} },
     fetch: async (url, init = {}) => {
       calls.push({ url: String(url), init });
       if (String(url) === "https://graphql.anilist.co") {
@@ -54,13 +55,13 @@ function setup() {
     }
   };
   vm.runInNewContext(source, sandbox, { filename: "animexin.js", timeout: 2000 });
-  return { api: sandbox.module.exports, calls };
+  return { api: sandbox.module.exports, calls, logs };
 }
 
 test("AnimeXin maps AniList title and exact episode to the original mirror resolver", async () => {
-  const { api, calls } = setup();
+  const { api, calls, logs } = setup();
   const videos = await api.getStreams("20", "anime", 1, 1, {});
-  assert.equal(videos.length, 1);
+  assert.equal(videos.length, 1, JSON.stringify({ calls: calls.map((x) => x.url), logs }));
   assert.equal(videos[0].provider, "animexin");
   assert.equal(videos[0].anilistId, "20");
   assert.equal(videos[0].episodeNumber, 1);
