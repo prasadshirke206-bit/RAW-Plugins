@@ -149,7 +149,7 @@ async function encryptAesCbc(value,keyText,ivText){
 
 test("AnimeXin follows the Kotlin AnimeStream API and decrypts Vidstreaming AES-CBC sources", async () => {
  const base="https://anime.uniquestream.net",embed="https://vidstreaming.example/streaming.php?id=source-id";
- const iv="1234567890123456",secret="abcdefghijklmnop",decryptKey="ponmlkjihgfedcba";
+ const iv="1234567890123456",secret="2345678901234567",decryptKey="3456789012345678";
  const dataValue=await encryptAesCbc("token=unused&vrf=fixture",secret,iv);
  const encryptedPayload=await encryptAesCbc(JSON.stringify({source:[{file:"https://cdn.example/1080.mp4",label:"1080p",type:"mp4"}]}),decryptKey,iv);
  const {getStreams,proxyCalls,fetchCalls,logs}=loadProvider("providers/anime/animexin.js",async(url)=>{
