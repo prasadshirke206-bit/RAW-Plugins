@@ -27,6 +27,7 @@ The app must compare `anilistId` and `episodeNumber` against the active playback
 - `anikoto.js` — Anikoto multisource AJAX, mapper and MegaPlay path.
 - `anilight.js` — AniLight API and public MegaPlay path.
 - `animeonsen.js` — AnimeOnsen OAuth/API and Meilisearch search flow, AniList-to-MAL verification, exact episode lookup, HLS variant and subtitle parsing.
+- `animeworldindia.js` — AniList title mapping, Anime World India season-list episode IDs, WordPress episode API, Mystream session-cookie extraction and HLS variant parsing.
 - `miruro.js` — Miruro pipe API, exact episode/subtype/provider mapping, XOR+gzip response decoding, direct HLS relay URLs and source subtitles.
 - `anichan.js` — AniChan episodes/servers API and direct HLS/MP4.
 - `anikura.js` — AniKura title match and stream API.
@@ -48,6 +49,6 @@ See `docs/RAW_APP_ANIME_RUNTIME_INTEGRATION.md` for the host requirements and kn
 
 ## Current testing rollout
 
-The root `manifest.json` currently enables **ReAnime only** for focused anime playback validation. The other 27 anime entries remain in the manifest with `enabled: false`, so RAW's repository loader must not download, register, or execute them during this test phase. Their JavaScript source files and Kotlin reference implementations are preserved; they are not being deleted.
+The root `manifest.json` currently enables **ReAnime only** for focused anime playback validation. The other 28 anime entries remain in the manifest with `enabled: false`, so RAW's repository loader must not download, register, or execute them during this test phase. Their JavaScript source files and Kotlin reference implementations are preserved; they are not being deleted.
 
 All existing movie/TV provider enablement remains unchanged. Keep additional anime providers disabled until their provider-specific parity fixtures pass and their required RAW-native capabilities and real-device MPV playback are accepted. Passing repository fixtures alone is not a production-readiness signal.
