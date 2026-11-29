@@ -325,7 +325,7 @@
         "anime"
       ],
       "filename": "providers/anime/allanime.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -347,7 +347,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikage.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -368,7 +368,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikoto.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -390,7 +390,7 @@
         "anime"
       ],
       "filename": "providers/anime/anilight.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -411,7 +411,7 @@
         "anime"
       ],
       "filename": "providers/anime/miruro.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -432,7 +432,7 @@
         "anime"
       ],
       "filename": "providers/anime/anichan.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -453,7 +453,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikura.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -475,7 +475,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikuro.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -499,7 +499,7 @@
         "anime"
       ],
       "filename": "providers/anime/animeheaven.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -519,7 +519,7 @@
         "anime"
       ],
       "filename": "providers/anime/anipm.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -539,7 +539,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesaga.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -561,7 +561,7 @@
         "anime"
       ],
       "filename": "providers/anime/anitusk.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -581,7 +581,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesalt.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -603,7 +603,7 @@
         "anime"
       ],
       "filename": "providers/anime/fouranimo.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -623,7 +623,7 @@
         "anime"
       ],
       "filename": "providers/anime/animotvslash.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -645,7 +645,7 @@
         "anime"
       ],
       "filename": "providers/anime/anineko.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -668,7 +668,7 @@
         "anime"
       ],
       "filename": "providers/anime/animestream.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -689,7 +689,7 @@
         "anime"
       ],
       "filename": "providers/anime/animostream.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -712,7 +712,7 @@
         "anime"
       ],
       "filename": "providers/anime/anilab.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -727,7 +727,7 @@
         "anime"
       ],
       "filename": "providers/anime/animepahe.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -742,7 +742,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesogo.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -757,7 +757,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesuge.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -772,7 +772,7 @@
         "anime"
       ],
       "filename": "providers/anime/anisnatch.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -787,7 +787,7 @@
         "anime"
       ],
       "filename": "providers/anime/aniwave.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -802,7 +802,7 @@
         "anime"
       ],
       "filename": "providers/anime/av1encodes.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -832,7 +832,7 @@
         "anime"
       ],
       "filename": "providers/anime/senshi.js",
-      "enabled": true,
+      "enabled": false,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
