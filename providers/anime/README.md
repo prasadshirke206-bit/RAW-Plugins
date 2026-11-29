@@ -53,6 +53,6 @@ See `docs/RAW_APP_ANIME_RUNTIME_INTEGRATION.md` for the host requirements and kn
 
 ## Current testing rollout
 
-The root `manifest.json` currently enables **ReAnime only** for focused anime playback validation. The other 32 anime entries remain in the manifest with `enabled: false`, so RAW's repository loader must not download, register, or execute them during this test phase. Their JavaScript source files and Kotlin reference implementations are preserved; they are not being deleted.
+The root `manifest.json` enables all anime providers with implemented stream-resolution entrypoints. The four providers that still require blocked or unsupported host flows (AniLab, AnimePahe, AniWave and AV1Encodes) remain disabled. Enabling a provider makes it eligible for RAW discovery and invocation; it does not mean its live endpoints or MPV playback have been verified.
 
-All existing movie/TV provider enablement remains unchanged. Keep additional anime providers disabled until their provider-specific parity fixtures pass and their required RAW-native capabilities and real-device MPV playback are accepted. Passing repository fixtures alone is not a production-readiness signal.
+All existing movie/TV provider enablement remains unchanged. Provider-specific challenges, login, DRM, CAPTCHA and Turnstile gates are not bypassed. The resolver must fail closed when a provider cannot return a legitimate playable stream. Passing repository fixtures alone is not a production-readiness signal.
