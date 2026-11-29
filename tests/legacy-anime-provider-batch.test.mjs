@@ -203,7 +203,7 @@ test("all four added adapters retain distinct provider IDs and episode identity 
   };
   for (const id of ids) {
     const { source } = loadProvider(id);
-    assert.match(source, new RegExp("var\\s+" + expected[id] + "\\s*=\\s*['\\\"]" + id + "['\\\"]"), id);
+    assert.match(source, new RegExp("(?:var|const|let)\\s+" + expected[id] + "\\s*=\\s*['\\\"]" + id + "['\\\"]"), id);
     assert.match(source, /episodeNumber/, id + " episode identity");
   }
 });
