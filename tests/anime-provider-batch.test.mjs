@@ -270,9 +270,10 @@ test("AnimePahe maps API anime/episode sessions and delegates Kwik playback to n
   assert.equal(streams[0].language, "English");
 });
 
-test("AniWave AnikotoTheme flow uses configured mirror and native image-wrapper HLS relay", async () => {
-  const base = "https://aniwave.example";
+test("AniWave AnikotoTheme flow falls back across Kotlin mirrors and uses native image-wrapper HLS relay", async () => {
+  const base = "https://aniwave.cz";
   const { getStreams, proxyCalls } = loadProvider("providers/anime/aniwave.js", async (url) => {
+    if (url === "https://animewave.to/filter?keyword=Fixture%20Anime&page=1") throw new Error("first mirror offline");
     if (url === base + "/filter?keyword=Fixture%20Anime&page=1") {
       return response('<a href="/watch/fixture">Fixture Anime</a>', { url });
     }
@@ -291,10 +292,7 @@ test("AniWave AnikotoTheme flow uses configured mirror and native image-wrapper 
     }
     throw new Error("Unexpected AniWave request " + url);
   });
-  const streams = await getStreams("16498", "anime", 1, 1, {
-    ...ctx,
-    providerMappings: { aniwave: { baseUrl: base } }
-  });
+  const streams = await getStreams("16498", "anime", 1, 1, ctx);
   assert.equal(streams.length, 1);
   assert.equal(streams[0].provider, "aniwave");
   assert.equal(streams[0].anilistId, "16498");
