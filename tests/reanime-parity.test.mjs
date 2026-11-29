@@ -25,10 +25,11 @@ function response(body, options = {}) {
 function loadProvider(fetchImpl, proxyImpl) {
   const calls = [];
   const proxies = [];
+  const logs = [];
   let proxyIndex = 0;
   const sandbox = {
     module: { exports: {} },
-    console: { log() {}, warn() {}, error() {} },
+    console: { log(...args) { logs.push(args.map(String).join(" ")); }, warn() {}, error() {} },
     fetch: async (url, init = {}) => {
       calls.push({ url: String(url), init });
       return fetchImpl(String(url), init);
@@ -66,7 +67,7 @@ function loadProvider(fetchImpl, proxyImpl) {
   };
   const context = vm.createContext(sandbox);
   vm.runInContext(source, context, { filename, timeout: 5000 });
-  return { exports: context.module.exports, calls, proxies };
+  return { exports: context.module.exports, calls, proxies, logs };
 }
 
 const embedHtml = '<link rel="preload" href="/assets/hls.js">' +
@@ -83,7 +84,7 @@ test("ReAnime parses Kotlin JSON5 embed data and uses its 16-byte fallback mask"
 });
 
 test("ReAnime follows AniList → exact episode → FlixCloud token/stream and RAW proxy flow", async () => {
-  const { exports, calls, proxies } = loadProvider(async (url, init = {}) => {
+  const { exports, calls, proxies, logs } = loadProvider(async (url, init = {}) => {
     if (url === "https://reanime.to/api/v1/search?limit=36&offset=0&q=ReAnime%20Fixture") {
       return response({
         limit: 36, offset: 0, total: 1,
@@ -155,7 +156,7 @@ test("ReAnime follows AniList → exact episode → FlixCloud token/stream and R
     absoluteEpisodeMappingSource: "fixture-cross-season-map",
     seasonEpisode: 5
   });
-  assert.equal(candidates.length, 1);
+  assert.equal(candidates.length, 1, JSON.stringify({ logs, calls: calls.map((call) => call.url) }));
   const candidate = candidates[0];
   assert.equal(candidate.provider, "reanime");
   assert.equal(candidate.anilistId, "16498");
