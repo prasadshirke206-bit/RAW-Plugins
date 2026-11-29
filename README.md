@@ -139,15 +139,6 @@ Original Kotlin source is retained under its own upstream attribution and Apache
 
 ## Pending implementations (catalogue-enabled, resolver fail-closed)
 
-The following four sources are enabled in the manifest catalogue but still have placeholder JavaScript entrypoints that return no streams. Their Kotlin originals are retained as references until a legitimate QuickJS or RAW-native implementation is complete:
+Only **AniLab** remains fail-closed. Its Kotlin source requires Kyoto Player official-client request signing; RAW does not synthesize or impersonate the official signature. The entry remains catalogue-enabled, but it must not be described as playable until a legitimate host-owned signing integration exists and is tested.
 
-- **AniLab** — requires Kyoto Player official-client request signing.
-- **AnimePahe** — depends on Cloudflare/session handling and native HLS/Kwik extractors.
-
-
-- **AniWave** — depends on a VRF/extractor chain and native HLS proxy.
-- **AV1Encodes** — current flow includes verification/ad-check dependencies and native extractors.
-
-
-
-These entries currently have enabled=true for catalogue visibility, but their `getStreams` functions fail closed. They must not be described as playable until provider-specific tests and device validation pass.
+AnimePahe, AniWave and AV1Encodes now have non-placeholder QuickJS entrypoints. Their remaining Cloudflare verification, configured mirror availability, DDL behavior and device playback are documented as parity gaps, not as missing implementations.
