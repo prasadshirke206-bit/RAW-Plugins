@@ -155,8 +155,7 @@ function awExactEpisode(seasons, requested) {
     if (!Array.isArray(all)) throw new Error("episode list invalid");
     all.slice().reverse().forEach(function (row) {
       var rawNumber=String(row && row.metadata && row.metadata.number || "");
-      var parsed=/^[+-]?\\d+$/.test(rawNumber) ? Number(rawNumber) : NaN;
-      var parsed=Number.isFinite(parsed) ? parsed : fallback;
+      var parsed=/^[+-]?\d+$/.test(rawNumber) ? Number(rawNumber) : fallback;
       var assigned=single ? parsed : fallback;
       if (Math.abs(assigned-requested)<0.0001) matches.push(row);
       fallback++;
@@ -244,7 +243,7 @@ async function awMyStream(player,identity,detailUrl) {
   var call=html.slice(at+6), marker=call.indexOf(', "');
   if (marker<0) return [];
   var start=marker+3, end=call.indexOf('"',start), code=call.slice(start,end);
-  if (end<=start || code.length>512 || /[\\r\\n]/.test(code)) return [];
+  if (end<=start || code.length>512 || /[\r\n]/.test(code)) return [];
   var master=host+"/m3u8/"+encodeURIComponent(code)+"/master.txt?s=1&cache=1";
   var headers=awHeaders(AWI_BASE+"/");
   headers.Cookie=awCookie(response);
