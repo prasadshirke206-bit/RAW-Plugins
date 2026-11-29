@@ -316,8 +316,8 @@ test("AV1Encodes resolves the requested season episode and binds native hoster s
     if (url === base + "/episodes/fixture/1/1920%20x%201080") {
       return response([{ num: 1, href: download }], { url });
     }
-    if (url === download) return response('<iframe id="anime-video-player" src="https://embed.example/watch/123"></iframe>', { url });
-    if (url === "https://embed.example/watch/123") return response("hoster player page", { url });
+    if (url === download) return response('<iframe id="anime-video-player" src="https://embed.example/player/123"></iframe>', { url });
+    if (url === "https://embed.example/player/123") return response("hoster player page", { url });
     throw new Error("Unexpected AV1Encodes request " + url);
   });
   const streams = await getStreams("16498", "anime", 1, 1, {
@@ -328,7 +328,7 @@ test("AV1Encodes resolves the requested season episode and binds native hoster s
   assert.equal(nativeCalls[0].provider, "av1encodes");
   assert.equal(nativeCalls[0].anilistId, "16498");
   assert.equal(nativeCalls[0].episodeNumber, 1);
-  assert.equal(nativeCalls[0].embedUrl, "https://embed.example/watch/123");
+  assert.equal(nativeCalls[0].embedUrl, "https://embed.example/player/123");
   assert.equal(streams.length, 1);
   assert.equal(streams[0].quality, "1080p");
 });
