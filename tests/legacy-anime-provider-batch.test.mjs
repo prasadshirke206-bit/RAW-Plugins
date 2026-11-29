@@ -149,7 +149,7 @@ test("AnimeTake resolves a Kotlin Vidara redirect and binds native WebView strea
     if (url === episodeUrl) {
       return response(
         '<button onclick="vid()">VID</button>' +
-        '<script>function vid(){document.write("<iframe src=\\"' + redirectUrl + '\\"></iframe>")}</script>',
+        '<script>function vid(){var x=\\'<iframe src="' + redirectUrl + '"></iframe>\\';}</script>',
         { url }
       );
     }
