@@ -26,7 +26,7 @@ function setup(options = {}) {
   const xdata = "vidstackPlayer({config: JSON.parse('{&quot;src&quot;:&quot;https://cdn.example/master.m3u8&quot;,&quot;subtitles&quot;:[{&quot;file&quot;:&quot;https://cdn.example/en.vtt&quot;,&quot;title&quot;:&quot;English&quot;}]}')})";
   const episodePage = '<main><div wire:snapshot="{}"></div><script data-csrf="csrf-token"></script></main>' +
     '<button wire:click="setVideo(0)" disabled><div class="text-lg">Default</div></button>' +
-    '<div x-data="' + xdata.replace(/"/g, "&quot;") + '"></div>';
+    '<div x-data="' + xdata + '"></div>';
   const hls = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080\n1080.m3u8";
   const sandbox = {
     module: { exports: {} },
@@ -80,7 +80,7 @@ test("AniZone source parser supports direct, file-object and quality-keyed shape
   const sandbox = { module: { exports: {} }, console: { log() {} }, URL };
   vm.runInNewContext(source, sandbox);
   const parse = sandbox.module.exports.__test.sources;
-  assert.equal(parse("https://cdn.example/a.m3u8")[0].url, "https://cdn.example/a.m3u8");
+  assert.equal(parse({ sources: "https://cdn.example/a.m3u8" })[0].url, "https://cdn.example/a.m3u8");
   assert.equal(parse({ file: "https://cdn.example/a.mp4" })[0].url, "https://cdn.example/a.mp4");
   assert.equal(parse({ "1080p": ["https://cdn.example/a.m3u8"] })[0].url, "https://cdn.example/a.m3u8");
   assert.equal(sandbox.module.exports.__test.quality(900), "Auto");
