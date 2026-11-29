@@ -41,6 +41,9 @@ The branch CI run for commit `5401673698523b5714ce80c342274d3d0f3d51aa` passes `
 | AnimeToki | PORTED_WITH_GAPS | JS ports WordPress title/episode lookup, Cloud/Drive folder listing and recursive folder traversal, workers.dev folder traversal and file resolution, natural sorting, and provider-bound direct media sessions. Kotlin's SessionWarmUpInterceptor, CloudExtractor response variants, worker tree edge cases and live long-timeout behavior still need parity fixtures/device verification. |
 | AniZone | PORTED_WITH_GAPS | JS ports AniList title mapping, episode JSON extraction, 3/sec request pacing, CSRF/snapshot Livewire `setVideo` calls, Vidstack HLS and observed subtitle relays. Cumulative Livewire pagination, retry-on-419 state refresh, all title-dictionary encodings and audio/subtitle preference filtering are not fully ported; live device playback remains unverified. |
 | AniWaves | PORTED_WITH_GAPS | JS ports Kotlin RC4 `simple-hash` VRF, AJAX episode/server/source selection, EchoVideo `getSources`, Dood and quality-file/HLS candidates, caption tracks and RAW-native numeric-HLS decoding/ENDLIST repair. The original ByseExtractor's EC attestation, proof-of-work and AES-GCM challenge path is deliberately not automated; BYSE embeds use native WebView and remain user-mediated when verification is required. PlaylistServer behavior and live device playback remain unverified. |
+| AnimePahe | PORTED_WITH_GAPS | JS maps AnimePahe API search/release sessions to exact episodes, parses resolution buttons and delegates Kwik/paheWin playback to RAW's identity-bound native WebView. Cloudflare verification is not automated; blocked pages require user-mediated browser completion. API/domain drift and live Android playback remain unverified. |
+| AniWave | PORTED_WITH_GAPS | JS reuses the Kotlin `AnikotoTheme` RC4 VRF, title/episode/server AJAX flow, MegaPlay extraction and native HLS/image-wrapped segment relay. The original AniWave service is discontinued, so no replacement domain is assumed; an HTTPS mirror must be explicitly configured. |
+| AV1Encodes | PORTED_WITH_GAPS | JS ports season/resolution episode lookup, download-page and DDL-token parsing, stream/download/DASH candidate construction and native WebView fallback. Verification/ad-check behavior is user-mediated; mirror changes and live playback remain unverified. |
 | AniLight | PORTED_WITH_GAPS | JS now follows Kotlin's duplicated `id` MegaPlay source query, fixed MegaPlay referers, arbitrary `data-id`, non-thumbnail track handling, `[Sub]`/`[Soft Sub]`/`[Dub]` labels, and AES-CBC key/IV refresh from `newclient.min.js`; mocked fixtures were added. Kotlin's WebView/Turnstile server resolver and native HLS relay for special CDN/audio renditions remain RAW-host capability gaps. |
 | Miruro | PORTED_WITH_GAPS | JS ports the secure-pipe request/response decoding, provider/subtype mapping, proxy URL generation, and direct HLS/subtitle records. The JS port now forwards observed `type=embed` sources to RAW's native WebView bridge, while direct HLS continues through the Miruro relay. Kotlin still has additional base/watch-page warm-up and mirror/session behavior; its dedicated MegaCloud/RapidCloud extractors are not claimed as ported. Native DASH relay support and generic WebView candidate wiring are implemented, but real-device playback remains unverified. |
 | AniChan | PORTED_WITH_GAPS | JS ports the AniList-ID → episode/server API flow and direct HLS/MP4/subtitle handling. Kotlin's supported embed URLs now call the RAW native WebView resolver from the JS port; the host returns session-bound HLS, non-DRM DASH or progressive candidates. Full PlaylistUtils feature parity, live endpoint behavior and real-device playback remain unverified. |
@@ -64,14 +67,14 @@ The branch CI run for commit `5401673698523b5714ce80c342274d3d0f3d51aa` passes `
 
 ## Disabled providers
 
-These four entries remain catalogue-enabled by user decision but are still implementation-blocked. Their Kotlin source must remain available until each missing flow has a legitimate, tested QuickJS or RAW-native implementation.
+Only AniLab remains implementation-blocked. Its Kotlin source must remain available until a legitimate official host-owned request-signing integration exists. RAW does not impersonate the official app or synthesize its request signature.
 
-| Provider | Status | Blocking Kotlin behavior |
+| Provider | Status | Remaining Kotlin behavior |
 |---|---|---|
 | AniLab | BLOCKED | Kyoto Player official-client request signing. Do not synthesize or impersonate the official signature. |
-| AnimePahe | BLOCKED | Cloudflare/session flow, native HLS server, Kwik extractor, and supporting session logic. |
-| AniWave | BLOCKED | VRF/extractor chain and native HLS proxy. |
-| AV1Encodes | BLOCKED | Site verification/ad-check flow and native extractor dependencies. |
+| AnimePahe | PORTED_WITH_GAPS | API session/episode mapping and native Kwik/paheWin WebView handoff are ported; Cloudflare/session verification remains user-mediated and live playback is unverified. |
+| AniWave | PORTED_WITH_GAPS | AnikotoTheme RC4 VRF, AJAX episode/server mapping and native image-wrapped segment relay are ported; requires a configured HTTPS mirror because the original service is discontinued. |
+| AV1Encodes | PORTED_WITH_GAPS | Season/resolution episode selection, DDL token and stream/DASH parsing are ported; alternate mirrors, verification pages and live playback remain unverified. |
 
 
 
