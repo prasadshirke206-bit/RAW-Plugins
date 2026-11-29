@@ -187,7 +187,7 @@ test("AnimeToki selects a Cloud/Drive file by episode and creates native range p
 test("AniZone resolves exact episode through Livewire page state and Vidstack HLS", async () => {
   const searchHtml = '<div class="ani items"><div class="item"><a href="/anime/fixture"><span x-text="AnimeTitle">Fixture Anime</span></a><div x-data="animeDict: JSON.parse(\'{\\\"fixture\\\":{\\\"1\\\":\\\"Fixture Anime\\\",\\\"5\\\":\\\"Fixture Anime\\\"}}\'), anmSlug: \'fixture\'"></div></div></div>';
   const episodeItems = '<div x-data="items: JSON.parse(\'[{&quot;slug&quot;:&quot;1&quot;,&quot;url&quot;:&quot;/episode/1&quot;,&quot;title_list&quot;:{}}]\')"></div>';
-  const player = '<div x-data="vidstackPlayer: JSON.parse(\'{\\\"src\\\":\\\"https://media.example/master.m3u8\\\",\\\"subtitles\\\":[]}\')"></div>';
+  const player = '<div x-data="vidstackPlayer: JSON.parse(\'{&quot;src&quot;:&quot;https://media.example/master.m3u8&quot;,&quot;subtitles&quot;:[]}\')"></div>';
   const { getStreams, proxyCalls, logs, fetchCalls } = loadProvider("providers/anime/anizone.js", async (url) => {
     if (url === "https://anizone.to/anime?search=fixture%20anime&sort=title-asc") return response(searchHtml, { url });
     if (url === "https://anizone.to/anime/fixture") return response(episodeItems, { url });
@@ -228,7 +228,7 @@ test("AniWaves signs episode AJAX with Kotlin simple-hash RC4 and proxies EchoVi
     throw new Error("Unexpected AniWaves request " + url);
   });
   const streams = await getStreams("16498", "anime", 1, 1, ctx);
-  assert.equal(streams.length, 1);
+  assert.equal(streams.length, 1, JSON.stringify({ logs, fetchCalls }));
   assert.equal(streams[0].quality, "1080p");
   assert.equal(streams[0].subtitles.length, 1);
   assert.equal(streams[0].subtitles[0].format, "vtt");
