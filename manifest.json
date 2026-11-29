@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -716,6 +716,92 @@
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
+    },
+    {
+      "id": "animegg",
+      "name": "AnimeGG",
+      "description": "AniList-mapped AnimeGG detail and episode selectors, iframe traversal, and Kotlin videoSources parsing for observed MP4/HLS candidates.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animegg.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub",
+        "raw"
+      ]
+    },
+    {
+      "id": "animenosub",
+      "name": "Animenosub",
+      "description": "AnimeStream-compatible AniList episode resolver with observed locale HLS playlists and native WebView fallback for supported session hosters.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animenosub.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animeparadise",
+      "name": "AnimeParadise",
+      "description": "AniList-mapped AnimeParadise REST search, exact episode and stream-link resolution, subtitle tracks, and native HLS manifest relay.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeparadise.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "sub",
+        "multi"
+      ]
+    },
+    {
+      "id": "animetake",
+      "name": "AnimeTake",
+      "description": "AniList-mapped AnimeTake catalogue and episode parser with redirect-script hoster discovery and identity-bound native WebView extraction.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animetake.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "multi"
+      ]
     },
     {
       "id": "animepahe",
