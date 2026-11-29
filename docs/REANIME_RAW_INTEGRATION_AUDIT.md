@@ -22,6 +22,30 @@ Therefore, publishing the manifest with only ReAnime enabled is the correct isol
 - Confirm Kotlin's complete video/hoster resolution and exact parallel/serial behavior against JS. In particular, compare preferred audio/server behavior and subtitle formats; the current JS port uses a preferred-server ordering hint and proxies subtitle tracks as VTT.
 - Confirm native proxy options match FlixProxyServer behavior for both master and child manifests, relative URLs, token inheritance, subtitle formats, retries/timeouts and HTTP response lifecycle.
 
+
+### 2026-11-29 Logcat diagnosis and resolver correction
+
+The supplied logs confirm that the isolation rollout reached the tested RAW app: at 12:08 the anime synchronizer reports `registered=1 providers=[raw-plugins:reanime]`. The earlier 11:28 lines starting several anime providers belong to the prior run; they are not the cause of the later ReAnime-only failure.
+
+The ReAnime-only runs fail before any FlixCloud embed or native proxy work:
+
+- AniList `195604`, season 2 episode 10: ReAnime was called with absolute episode 180, but the selected ReAnime catalogue entry did not contain episode 180.
+- AniList `195604`, season 2 episode 1: the same mismatch occurred for absolute episode 171.
+- AniList `21` (One Piece), across several seasons: the resolver stopped with `ReAnime exact title maps to multiple site IDs` before validating which catalogue record actually carries AniList ID 21.
+
+The provider branch now addresses these two pre-extraction failures:
+
+1. Search no longer assumes an exact title must produce one site slug. It collects exact-title catalogue candidates, checks each candidate's detail endpoint, and accepts only a detail record whose `anilist_id` exactly equals the selected AniList ID. AniList IDs exposed in result metadata or `/bx{AniListId}-...` cover-image paths are used as ordering hints only; detail metadata remains the final check.
+2. Episode lookup first tries an explicitly provenance-backed absolute episode number. If that exact episode is absent from this ReAnime catalogue entry, it retries the exact season-local number. The provider still returns the host-requested canonical `episodeNumber` in its candidate so RAW's identity validator remains unchanged; only the upstream ReAnime episode/server lookup uses the selected site episode's `episodeId`.
+
+**Required small RAW Android companion change:** `RawPluginCallContextFactory` must pass the canonical season-local episode separately as `seasonEpisode`, while leaving the existing `episode` / `episodeNumber` fields untouched for the host's canonical absolute-episode contract. The accompanying patch updates that factory and its unit test. It does not change movie/TV calls or the native proxy.
+
+### Validation status after the correction
+
+- GitHub manifest/test suite has a ReAnime duplicate-title fixture and a cross-season absolute-to-local episode fallback fixture.
+- The current code changes are committed to the open ReAnime-only test PR. A passing workflow run for these latest commits and Android/device playback are still required; the earlier green workflow runs predate these resolver changes.
+- The Android companion patch applies cleanly to the `RAWoriginal` project snapshot, but the Android Gradle test/build has not been run here.
+
 ### Required verification gates before enabling in production
 
 1. Node parity tests cover all JS mapping, exact episode, embed JSON5, token/stream payload and proxy options.
