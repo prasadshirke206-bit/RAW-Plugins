@@ -15,7 +15,7 @@ const existingMovieTvIds = [
 const implementedAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime","animeonsen","animeworldindia","animexin","animetoki","anizone","aniwaves"];
 const pendingAnimeIds = ["anilab","animepahe","aniwave","av1encodes"];
 const animeIds = [...implementedAnimeIds, ...pendingAnimeIds];
-const enabledAnimeIds = ["reanime"];
+const enabledAnimeIds = ["allanime","anichan","anikage","anikoto","anikura","anikuro","anilight","animeheaven","animeonsen","animeworldindia","animesaga","animesalt","animestream","animesogo","animesuge","animetoki","animexin","animostream","animotvslash","anineko","anipm","anisnatch","anitusk","aniwaves","anizone","fouranimo","miruro","reanime","senshi"];
 
 test("manifest retains the existing QuickJS movie/TV contract", () => {
   assert.equal(manifest.id, "raw-plugins");
@@ -66,16 +66,17 @@ test("movie/TV provider catalogue entries remain intact", () => {
   }
 });
 
-test("only ReAnime is publisher-enabled for isolated anime playback testing", () => {
+test("all implemented anime providers are enabled and blocked providers stay disabled", () => {
   const anime = manifest.providers.filter((provider) => provider.supportedTypes.includes("anime"));
   assert.deepEqual(anime.map((provider) => provider.id).sort(), animeIds.slice().sort());
   for (const provider of anime) {
     assert.deepEqual(provider.supportedTypes, ["anime"]);
-    // ReAnime is the sole publisher-enabled anime provider during focused playback validation.
-    // Other provider scripts remain in the catalogue but are not downloaded or executed.
+    // Every provider with an implemented stream-resolution entrypoint is enabled.
+    // Providers requiring unsupported or verification-gated flows remain disabled.
     assert.equal(provider.enabled, enabledAnimeIds.includes(provider.id), provider.id);
     assert.ok(provider.filename.startsWith("providers/anime/"));
     assert.ok(provider.filename.endsWith(".js"));
+    if (enabledAnimeIds.includes(provider.id)) assert.ok(provider.formats.length > 0, provider.id + " must declare real output formats");
   }
 });
 
