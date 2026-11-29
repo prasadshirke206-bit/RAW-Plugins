@@ -128,3 +128,21 @@ Do not enable a provider merely because a shared extractor now exists. Its provi
 ## Native WebView integration status
 
 The Android host implementation and QuickJS adapter contract for UniversalExtractor are described in [RAW_APP_ANIME_WEBVIEW_BRIDGE_SPEC.md](RAW_APP_ANIME_WEBVIEW_BRIDGE_SPEC.md). Source implementation is present, but provider live tests and MPV device playback are still required. No provider is promoted to `VERIFIED` based on this source integration alone.
+
+
+## Additional provider batch (November 29, 2026)
+
+These ten adapters are registered in manifest v1.4.0. They are deliberately marked `PORTED_WITH_GAPS`: static provider code and mocked contracts are not a substitute for live HTTP behavior and physical-device playback. The source-specific boundaries and remaining gates are recorded below.
+
+| Provider | Status | Kotlin → QuickJS coverage and remaining gaps |
+|---|---|---|
+| AnimeOnsen | PORTED_WITH_GAPS | JS uses the Kotlin API OAuth client-credentials flow, separate page-derived Meilisearch bearer token, exact content/episode map, video DTO and subtitle language mapping. HLS and subtitle files use RAW's identity-bound media proxy. OAuth/live endpoint and physical playback still need validation. |
+| AnimeWorld India | PORTED_WITH_GAPS | JS ports exact AniList title matching, Kotlin `season_list` episode mapping, `/wp-json/kiranime/v1/episode` player lookup, language preference and MyStream server filtering. PHP session cookies and MyStream's `master.txt` request remain native WebView work. |
+| AnimeXin | PORTED_WITH_GAPS | JS uses the shared AnimeStream AniList → season/episode → locale HLS API contract and has provider-specific OK.ru/Dood/native WebView hoster dispatch. The original Kotlin Vidstreaming AES-CBC route is not yet reproduced in JS; encrypted playlist key dependencies fail closed and require a tested native key-relay path. |
+| AnimeToki | PORTED_WITH_GAPS | JS ports AniList title matching, episode link mapping, bounded same-origin `workers.dev` recursion and download URL reconstruction. The `drive.animetoki.com` CloudExtractor's cookie warm-up, POST folder enumeration, recursion and session-bound download resolution remain native WebView work; unmapped folders fail closed rather than guessing an episode. |
+| AniZone | PORTED_WITH_GAPS | JS uses the Kotlin default-title/episode identity mapping, parses Alpine `items` JSON and resolves the default episode player through RAW's native WebView with exact AniList/episode validation. Full Livewire pagination, snapshot/CSRF state and non-default `setVideo` server selection are not yet ported. |
+| AniWaves | PORTED_WITH_GAPS | JS ports `VrfCodec` RC4(`simple-hash`) → Base64 → URL encoding, exact episode/server selectors, AJAX source-link lookup, Dood and EchoVideo HLS/subtitle handling. Byse/BYFMS uses Kotlin's P-256 attestation/PoW/CAPTCHA chain; it is delegated to native WebView and is never synthetically solved in QuickJS. |
+| AnimeGG | PORTED_WITH_GAPS | JS ports AniList title search, `.anm_det_pop` episode identity, iframe traversal and `videoSources` quality/file parsing. The selector/JS object parser needs current-site fixture validation and real playback testing. |
+| Animenosub | PORTED_WITH_GAPS | JS uses the AnimeStream AniList/episode/HLS contract, shared VidMoly/StreamWish/Dood extractors and an exact-episode native WebView fallback for Moon/Vtube/WolfStream embeds. Moon verification/session behavior and Kotlin encrypted-key proxy requirements remain host/device work. |
+| AnimeParadise | PORTED_WITH_GAPS | JS ports Kotlin `/search`, AnimeObject ID/slug mapping, `/anime/{id}/episode`, `/ep/{uid}?origin=...`, stream `/m3u8?url=...`, ASS-first subtitle selection and native manifest/subtitle relay. Live API DTO and device playback confirmation remain. |
+| AnimeTake | PORTED_WITH_GAPS | JS ports title-to-catalogue matching, episode number selection, `videotab` redirect-script iframe discovery and identity-bound native browser handoff. Individual Filemoon/StreamTape/Vidara branches, redirects and quality selection still require source fixtures and device tests. |
