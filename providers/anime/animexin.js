@@ -25,7 +25,25 @@ async function axFindAnime(meta,c){var map=c.providerMappings&&c.providerMapping
 for(var i=0;i<meta.titles.length&&i<10;i++){var u=AX_BASE+"/page/1/?s="+encodeURIComponent(meta.titles[i]),r=await axFetch(u,{headers:axHeaders(AX_BASE+"/")}),html=await r.text(),cards=html.match(/<article\b[\s\S]*?<\/article>/gi)||[];cards.forEach(function(card){var a=(card.match(/<a\b[^>]*class=["'][^"']*\btip\b[^"']*["'][^>]*>/i)||card.match(/<a\b[^>]*>/i)||[])[0];if(!a)return;var href=axAbs(axAttr(a,"href"),AX_BASE),title=(card.match(/<(?:div|span)\b[^>]*class=["'][^"']*\b(?:tt|ttl)\b[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span)>/i)||[])[1]||axAttr(a,"title")||a.replace(/<[^>]*>/g," ");if(href&&new URL(href).hostname==="animexin.dev"&&meta.titles.some(function(x){return axNorm(x)===axNorm(axHtmlText(title));})&&!seen[href]){seen[href]=1;items.push(href);}});}
 var found=[];for(var j=0;j<items.length&&j<8;j++){var r2=await axFetch(items[j],{headers:axHeaders(AX_BASE+"/")}),doc=await r2.text(),title=(doc.match(/<h1\b[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i)||[])[1]||"";if(title&&meta.titles.some(function(x){return axNorm(x)===axNorm(axHtmlText(title));}))found.push({url:items[j],html:doc});}return found.length===1?found[0]:null;}
 function axEpisodeRows(html){var list=(String(html||"").match(/<div\b[^>]*class=["'][^"']*\beplister\b[^"']*["'][^>]*>[\s\S]*?<\/div>/i)||[])[0]||String(html||""),rows=list.match(/<li\b[\s\S]*?<\/li>/gi)||[],out=[];rows.forEach(function(row){var a=(row.match(/<a\b[^>]*>/i)||[])[0];if(!a)return;var num=(row.match(/<[^>]*class=["'][^"']*\bepl-num\b[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i)||[])[1]||"",n=parseFloat(axHtmlText(num));if(!Number.isFinite(n))return;out.push({url:axAbs(axAttr(a,"href"),AX_BASE),number:n,name:axHtmlText(num)});});return out;}
-async function axResolveIframe(value,detailUrl){var u=axAbs(value,detailUrl);if(!u)return"";if(/^[A-Za-z0-9+/]+=*$/.test(value)&&!/^https?:/i.test(value)){try{var decoded=atob(value),doc=decoded.match(/<iframe\b[^>]*>/i),meta=decoded.match(/<meta\b[^>]*itemprop=["']embedUrl["'][^>]*>/i);if(doc)u=axAbs(axAttr(doc[0],"src"),detailUrl);else if(meta)u=axAbs(axAttr(meta[0],"content"),detailUrl);}catch(_){}}if(!u)return"";if(!/^(?:https?:\/\/)/i.test(u))return"";if(/^https?:\/\/(?:animexin\.dev|www\.animexin\.dev)\//i.test(u)){try{var html=await(await axFetch(u,{headers:axHeaders(detailUrl)})).text(),iframe=(html.match(/<iframe\b[^>]*src=["'][^"']+["'][^>]*>/i)||[])[0],met=(html.match(/<meta\b[^>]*itemprop=["']embedUrl["'][^>]*>/i)||[])[0];u=iframe?axAbs(axAttr(iframe,"src"),u):met?axAbs(axAttr(met,"content"),u):"";}catch(_){return"";}}return u;}
+async function axResolveIframe(value,detailUrl){
+ var raw=String(value||""),u="";
+ if(/^https?:\/\//i.test(raw)){u=axAbs(raw,detailUrl);}
+ else if(/^[A-Za-z0-9+/_=-]+$/.test(raw)){
+  try{
+   var decoded=atob(raw),iframeTag=(decoded.match(/<iframe\b[^>]*>/i)||[])[0],metaTag=(decoded.match(/<meta\b[^>]*itemprop=["']embedUrl["'][^>]*>/i)||[])[0];
+   if(iframeTag)u=axAbs(axAttr(iframeTag,"src"),detailUrl);
+   else if(metaTag)u=axAbs(axAttr(metaTag,"content"),detailUrl);
+  }catch(_){}
+ }
+ if(!u)return "";
+ if(!/\.(?:m3u8|mp4|mkv)(?:$|[?#])/i.test(u)){
+  try{
+   var html=await(await axFetch(u,{headers:axHeaders(detailUrl)})).text(),iframe=(html.match(/<iframe\b[^>]*>/i)||[])[0],meta=(html.match(/<meta\b[^>]*itemprop=["']embedUrl["'][^>]*>/i)||[])[0];
+   u=iframe?axAbs(axAttr(iframe,"src"),u):meta?axAbs(axAttr(meta,"content"),u):"";
+  }catch(_){return "";}
+ }
+ return u;
+}
 function axCandidate(url,name,quality,type,id,ep,headers,subs,lang){if(!/^https:\/\//i.test(String(url||"")))return null;return{name:name,title:name,url:url,quality:quality||"Auto",type:type||"mp4",provider:AX_ID,language:lang||"multi",headers:headers||{},subtitles:subs||[],anilistId:String(id),episodeNumber:Number(ep)};}
 function axQuality(height){var n=Number(height||0);return n>=2160?"2160p":n>=1440?"1440p":n>=1080?"1080p":n>=720?"720p":n>=480?"480p":n>=360?"360p":n>=240?"240p":n>=144?"144p":"Auto";}
 function axVariants(body,url,id,ep,prefix,headers,subs){var lines=String(body||"").split(/\r?\n/),out=[];for(var i=0;i<lines.length;i++){var line=lines[i].trim();if(line.indexOf("#EXT-X-STREAM-INF:")!==0)continue;var h=(line.match(/RESOLUTION=\d+x(\d+)/i)||[])[1],next="";for(var j=i+1;j<lines.length;j++){var x=lines[j].trim();if(x&&x.charAt(0)!=="#"){next=x;break;}}var abs=next?axAbs(next,url):"";if(!abs)continue;var q=axQuality(h),item=axCandidate(abs,prefix+q,q,"m3u8",id,ep,headers,subs);if(item)out.push(item);}return out;}
