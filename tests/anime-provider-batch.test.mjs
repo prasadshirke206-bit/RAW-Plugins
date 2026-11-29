@@ -210,8 +210,8 @@ test("AnimeToki selects a Cloud/Drive file by episode and creates native range p
 
 test("AniZone resolves exact episode through Livewire page state and Vidstack HLS", async () => {
   const searchHtml = '<div class="ani items"><div class="item"><a href="/anime/fixture"><span x-text="AnimeTitle">Fixture Anime</span></a><div x-data="animeDict: JSON.parse(\'{\\\"fixture\\\":{\\\"1\\\":\\\"Fixture Anime\\\",\\\"5\\\":\\\"Fixture Anime\\\"}}\'), anmSlug: \'fixture\'"></div></div></div>';
-  const episodeItems = '<div x-data="items: JSON.parse(\'[\\u0022slug\\u0022:\\u00221\\u0022,\\u0022url\\u0022:\\u0022/episode/1\\u0022,\\u0022title_list\\u0022:{}]\')"></div>';
-  const player = '<div x-data="vidstackPlayer: JSON.parse(\'{\\u0022src\\u0022:\\u0022https://media.example/master.m3u8\\u0022,\\u0022subtitles\\u0022:[]} \')"></div>';
+  const episodeItems = '<div x-data="items: JSON.parse(\'[{\\u0022slug\\u0022:\\u00221\\u0022,\\u0022url\\u0022:\\u0022/episode/1\\u0022,\\u0022title_list\\u0022:{}}]\')"></div>';
+  const player = '<div x-data="vidstackPlayer: JSON.parse(\'{\\u0022src\\u0022:\\u0022https://media.example/master.m3u8\\u0022,\\u0022subtitles\\u0022:[]}\')"></div>';
   const { getStreams, proxyCalls, logs, fetchCalls } = loadProvider("providers/anime/anizone.js", async (url) => {
     if (url === "https://anizone.to/anime?search=fixture%20anime&sort=title-asc") return response(searchHtml, { url });
     if (url === "https://anizone.to/anime/fixture") return response(episodeItems, { url });
