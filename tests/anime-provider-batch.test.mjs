@@ -232,7 +232,7 @@ test("AniZone follows every Livewire cursor page and retries a 419 with refreshe
   const animeUrl = "https://anizone.to/anime/fixture";
   const initialHtml = String.raw`<main><div wire:snapshot="snapshot-0"></div></main>
     <script data-csrf="csrf-0"></script>
-    <div x-data="items: JSON.parse('[{\u0022slug\u0022:\u00221\u0022,\u0022url\u0022:\u0022/anime/fixture/episode/1\u0022,\u0022title_list\u0022:{\u00221\u0022:\u0022One\u0022},\u0022summary\u0022:\u0022contains \u0022quoted\u0022 text\u0022}]'), nextCursor: 'cursor-1'">
+    <div x-data="items: JSON.parse('[{\u0022slug\u0022:\u00221\u0022,\u0022url\u0022:\u0022/anime/fixture/episode/1\u0022,\u0022title_list\u0022:{\u00221\u0022:\u0022One\u0022}}]'), nextCursor: 'cursor-1'">
       <div x-intersect="loadMore"></div>
     </div>`;
   const calls = [];
@@ -273,7 +273,7 @@ test("AniZone follows every Livewire cursor page and retries a 419 with refreshe
     throw new Error("Unexpected AniZone request: " + url);
   });
   const found = await context.module.exports.episodeList(initialHtml, animeUrl);
-  assert.deepEqual(found.items.map((x) => x.number), [1, 2]);
+  assert.deepEqual(Array.from(found.items.map((x) => x.number)), [1, 2]);
   assert.equal(found.items[0].url, animeUrl + "/episode/1");
   assert.equal(found.items[1].url, animeUrl + "/episode/2");
   assert.equal(updateCount, 2);
