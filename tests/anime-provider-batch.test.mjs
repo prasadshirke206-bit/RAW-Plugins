@@ -187,7 +187,7 @@ test("AniZone resolves exact episode through Livewire page state and Vidstack HL
   const episodeItems = '<div x-data="items: JSON.parse(\'[{\\\"slug\\\":\\\"1\\\",\\\"url\\\":\\\"/episode/1\\\",\\\"title_list\\\":{}}]\')"></div>';
   const player = '<div x-data="vidstackPlayer: JSON.parse(\'{\\\"src\\\":\\\"https://media.example/master.m3u8\\\",\\\"subtitles\\\":[]}\')"></div>';
   const { getStreams, proxyCalls } = loadProvider("providers/anime/anizone.js", async (url) => {
-    if (url === "https://anizone.to/anime?search=Fixture%20Anime&sort=title-asc") return response(searchHtml, { url });
+    if (url === "https://anizone.to/anime?search=fixture%20anime&sort=title-asc") return response(searchHtml, { url });
     if (url === "https://anizone.to/anime/fixture") return response(episodeItems, { url });
     if (url === "https://anizone.to/episode/1") {
       return response('<button wire:click="setVideo(0)" disabled><div class="text-lg">Vidstack</div></button>' + player, { url });
@@ -204,7 +204,7 @@ test("AniZone resolves exact episode through Livewire page state and Vidstack HL
 
 test("AniWaves signs episode AJAX with Kotlin simple-hash RC4 and proxies EchoVideo HLS", async () => {
   const { getStreams, proxyCalls } = loadProvider("providers/anime/aniwaves.js", async (url) => {
-    if (url === "https://aniwaves.tv/filter?keyword=Fixture%20Anime") {
+    if (url === "https://aniwaves.tv/filter?keyword=fixture%20anime") {
       return response('<div class="ani items"><div class="item"><a class="name" href="/watch/fixture">Fixture Anime</a></div></div>', { url });
     }
     if (url === "https://aniwaves.tv/watch/fixture") return response('<div id="watch-main" data-id="42"></div>', { url });
