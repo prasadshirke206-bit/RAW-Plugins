@@ -133,22 +133,22 @@ test("anime QuickJS scripts parse and expose a fail-closed getStreams entrypoint
 });
 
 
-test("AnimeOnsen is present as an independent disabled AniList plugin", () => {
+test("AnimeOnsen is present as an independent enabled AniList plugin", () => {
   const provider = manifest.providers.find((item) => item.id === "animeonsen");
   assert.ok(provider);
   assert.deepEqual(provider.supportedTypes, ["anime"]);
   assert.equal(provider.filename, "providers/anime/animeonsen.js");
-  assert.equal(provider.enabled, false);
+  assert.equal(provider.enabled, true);
 });
 
 
-test("the AnimeWorld India and four-provider batch is registered but disabled", () => {
+test("the AnimeWorld India and four-provider batch is registered and enabled", () => {
   const expected = ["animeworldindia", "animexin", "animetoki", "anizone", "aniwaves"];
   for (const id of expected) {
     const provider = manifest.providers.find((item) => item.id === id);
     assert.ok(provider, id + " manifest entry");
     assert.deepEqual(provider.supportedTypes, ["anime"]);
     assert.equal(provider.filename, "providers/anime/" + id + ".js");
-    assert.equal(provider.enabled, false, id + " remains disabled until native playback acceptance");
+    assert.equal(provider.enabled, true, id + " is enabled for resolver discovery");
   }
 });
