@@ -15,7 +15,7 @@ const existingMovieTvIds = [
 const implementedAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime","animeonsen","animeworldindia","animexin","animetoki","anizone","aniwaves"];
 const pendingAnimeIds = ["anilab","animepahe","aniwave","av1encodes"];
 const animeIds = [...implementedAnimeIds, ...pendingAnimeIds];
-const enabledAnimeIds = ["allanime","anichan","anikage","anikoto","anikura","anikuro","anilight","animeheaven","animeonsen","animeworldindia","animesaga","animesalt","animestream","animesogo","animesuge","animetoki","animexin","animostream","animotvslash","anineko","anipm","anisnatch","anitusk","aniwaves","anizone","fouranimo","miruro","reanime","senshi"];
+const enabledAnimeIds = ["allanime","anichan","anikage","anikoto","anikura","anikuro","anilight","animeheaven","animeonsen","animeworldindia","animesaga","animesalt","animesogo","animestream","animesuge","animetoki","animexin","animostream","animotvslash","anineko","anipm","anisnatch","anitusk","aniwaves","anizone","fouranimo","miruro","reanime","senshi"];
 
 test("manifest retains the existing QuickJS movie/TV contract", () => {
   assert.equal(manifest.id, "raw-plugins");
@@ -80,6 +80,15 @@ test("all implemented anime providers are enabled and blocked providers stay dis
   }
 });
 
+test("blocked anime providers remain disabled with explicit reasons", () => {
+  const blocked = new Set(["anilab", "animepahe", "aniwave", "av1encodes"]);
+  for (const id of blocked) {
+    const provider = manifest.providers.find((item) => item.id === id);
+    assert.ok(provider, id + " manifest entry");
+    assert.equal(provider.enabled, false, id);
+    assert.match(provider.description, /disabled|requires|pending|challenge|verification|official/i, id);
+  }
+});
 test("anime QuickJS scripts parse and expose a fail-closed getStreams entrypoint", async () => {
   for (const provider of manifest.providers.filter((item) => item.supportedTypes.includes("anime"))) {
     const filename = path.join(root, provider.filename);
