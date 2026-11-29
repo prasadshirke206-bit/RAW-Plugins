@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.3.9",
+  "version": "1.4.0",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -836,6 +836,138 @@
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
+    },
+    {
+      "id": "animeonsen",
+      "name": "AnimeOnsen",
+      "description": "AniList-mapped AnimeOnsen API provider with client-credentials OAuth, site-derived Meilisearch bearer, exact title/episode matching, mapped subtitle languages and native HLS relay.",
+      "version": "1.0.0",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "multi"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeonsen.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animeworldindia",
+      "name": "AnimeWorld India",
+      "description": "AniList-mapped AnimeWorld India WordPress/season JSON provider with language filtering, Mystream PHPSESSID session extraction and native HLS playlist relay.",
+      "version": "1.0.0",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "en",
+        "hi",
+        "ta",
+        "te",
+        "ml",
+        "mr",
+        "bn",
+        "ja"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeworldindia.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animexin",
+      "name": "AnimeXin",
+      "description": "AniList-mapped AnimeXin AnimeStream provider with native Vidstreaming AES-CBC encrypt-ajax extraction and provider-bound WebView fallback for OK.ru, Dailymotion, GDrive, YouTube and other original Kotlin extractor routes.",
+      "version": "1.0.0",
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "multi"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animexin.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animetoki",
+      "name": "AnimeToki",
+      "description": "AniList-mapped AnimeToki WordPress episode provider with recursive Cloud/Drive and workers.dev folder traversal, exact episode file selection and native range-capable media relay.",
+      "version": "1.0.0",
+      "formats": [
+        "mp4",
+        "mkv",
+        "webm",
+        "avi",
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "en"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animetoki.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "anizone",
+      "name": "AniZone",
+      "description": "AniList-mapped AniZone Livewire provider with rate-limited CSRF/snapshot calls, exact episode/server selection, Vidstack HLS and observed subtitle relay.",
+      "version": "1.0.0",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub",
+        "multi"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/anizone.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "aniwaves",
+      "name": "AniWaves",
+      "description": "AniList-mapped AniWaves provider with Kotlin RC4 simple-hash VRF, AJAX episode/server resolution, EchoVideo/Dood sources, native numeric-HLS decoding and subtitle relay. BYSE verification remains user-mediated.",
+      "version": "1.0.0",
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub",
+        "soft-sub"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/aniwaves.js",
+      "enabled": true,
+      "hasSettings": false
     }
   ]
 }
