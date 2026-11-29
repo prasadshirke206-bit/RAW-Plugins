@@ -29,7 +29,8 @@ async function awvFindAnime(meta,c){
  var mapping=c.providerMappings&&c.providerMappings.aniwaves,pref=mapping&&(mapping.url||mapping.animeUrl||mapping.detailUrl),urls=[],seen={};
  if(pref){var p=awvAbs(pref,AW_BASE);if(p&&new URL(p).hostname==="aniwaves.ru"){urls.push(p);seen[p]=1;}}
  for(var i=0;i<meta.titles.length&&i<10;i++){
-  var u=AW_BASE+"/filter?keyword="+encodeURIComponent(meta.titles[i])+"&page=1",r=await awvFetch(u,{headers:awvHeaders(AW_BASE+"/")}),html=await r.text();
+  var u=AW_BASE+"/filter?keyword="+encodeURIComponent(meta.titles[i])+"&page=1";
+  var r=await awvFetch(u,{headers:awvHeaders(AW_BASE+"/")}),html=await r.text();
   var anchors=html.match(/<a\b[^>]*class=["'][^"']*(?:name|d-title)[^"']*["'][^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi)||[];
   anchors.forEach(function(tagged){
    var tag=(tagged.match(/<a\b[^>]*>/i)||[])[0],href=awvAbs(awvAttr(tag,"href"),AW_BASE),title=awvText(tagged),jp=awvAttr(tag,"data-jp");
@@ -39,9 +40,12 @@ async function awvFindAnime(meta,c){
  }
  var valid=[];
  for(var j=0;j<urls.length&&j<8;j++){
-  var r2=await awvFetch(urls[j],{headers:awvHeaders(AW_BASE+"/")}),body=await r2.text(),title=(body.match(/<h[12]\b[^>]*class=["'][^"']*\btitle\b[^"']*["'][^>]*>([\s\S]*?)<\/h[12]>/i)||[])[1]||"",id=(body.match(/#watch-main\b[^>]*data-id=["']([^"']+)["']/i)||body.match(/\bdata-id=["']([^"']+)["']/i)||[])[1]||"";
-  var titleAliases=[title].concat((body.match(/<[^>]*class=["'][^"']*\bnames\b[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i)||[])[1]||"").join(",");
-  if(title&&id&&meta.titles.some(function(x){return awvNorm(titleAliases).split(",").some(function(y){return awvNorm(y.trim())===awvNorm(x);});}))valid.push({url:urls[j],html:body,id:String(id)});
+  var r2=await awvFetch(urls[j],{headers:awvHeaders(AW_BASE+"/")}),body=await r2.text();
+  var title=(body.match(/<h[12]\b[^>]*class=["'][^"']*\btitle\b[^"']*["'][^>]*>([\s\S]*?)<\/h[12]>/i)||[])[1]||"";
+  var id=(body.match(/<[^>]*\bid=["']watch-main["'][^>]*\bdata-id=["']([^"']+)["'][^>]*>/i)||[])[1]||"";
+  var names=(body.match(/<div\b[^>]*class=["'][^"']*\bnames\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)||[])[1]||"";
+  var aliases=[awvText(title)].concat(awvText(names).split(",")).filter(Boolean);
+  if(title&&id&&aliases.some(function(x){return awvTitleMatches(x,meta.titles);}))valid.push({url:urls[j],html:body,id:String(id)});
  }
  return valid.length===1?valid[0]:null;
 }
