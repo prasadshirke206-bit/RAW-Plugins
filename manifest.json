@@ -720,7 +720,7 @@
     {
       "id": "animepahe",
       "name": "AnimePahe",
-      "description": "AniList-mapped AnimePahe API provider with search/release session mapping and exact episode selection. Kwik/paheWin playback is delegated to RAW's identity-bound native WebView; Cloudflare verification remains user-mediated and is never automatically solved.",
+      "description": "AniList-mapped AnimePahe provider with Kotlin source mirrors (animepahe.pw, animepahe.com, animepahe.org), API search/release session mapping and exact episode selection. Kwik/paheWin playback uses RAW's identity-bound native WebView; Cloudflare verification remains user-mediated.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -780,7 +780,7 @@
     {
       "id": "aniwave",
       "name": "AniWave",
-      "description": "Legacy AniWave AnikotoTheme provider with RC4 episode VRF, mirror-configured search/episode/server flow, MegaPlay extraction and RAW-native HLS/segment proxy. Requires a user-configured HTTPS mirror because the original AniWave service is discontinued; image-wrapped MPEG-TS segments use the provider-only native transform.",
+      "description": "AniWave (Unoriginal) AnikotoTheme provider with Kotlin mirror list (animewave.to, aniwave.cz), RC4 episode VRF, title/episode/server flow, MegaPlay extraction and RAW-native HLS/image-wrapped segment relay.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -795,7 +795,7 @@
     {
       "id": "av1encodes",
       "name": "AV1Encodes",
-      "description": "AniList-mapped AV1Encodes provider with season/resolution episode selection, download-page parsing, DDL token request and stream/watch/DASH candidate extraction. Unknown hosters use RAW's identity-bound WebView; verification gates remain user-mediated.",
+      "description": "AniList-mapped AV1Encodes provider with Kotlin source mirrors (av1encodes.com, animealpha.cc, av1please.com), season/resolution episode selection, DDL token request and stream/watch/DASH candidate extraction. Unknown hosters use RAW's identity-bound WebView; verification remains user-mediated.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
