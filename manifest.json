@@ -720,8 +720,8 @@
     {
       "id": "animegg",
       "name": "AnimeGG",
-      "description": "AniList-mapped AnimeGG detail and episode selectors, iframe traversal, and Kotlin videoSources parsing for observed MP4/HLS candidates.",
-      "version": "1.0.0",
+      "description": "AniList-mapped AnimeGG catalogue and episode parsing with Kotlin subbed/dubbed/raw tab identity, videoSources JSON normalization and observed MP4/HLS candidates.",
+      "version": "1.0.1",
       "author": "Unfiltered Raw",
       "supportedTypes": [
         "anime"
@@ -871,8 +871,8 @@
     {
       "id": "aniwave",
       "name": "AniWave",
-      "description": "AniWave (Unoriginal) AnikotoTheme provider with Kotlin mirror list (animewave.to, aniwave.cz), RC4 episode VRF, title/episode/server flow, MegaPlay extraction and RAW-native HLS/image-wrapped segment relay.",
-      "version": "1.0.0",
+      "description": "AniWave AnikotoTheme RC4 episode VRF, AJAX server/source resolution, MegaPlay key refresh and identity-bound native media proxy with provider-scoped PNG/JPEG/GIF MPEG-TS wrapper removal.",
+      "version": "1.0.1",
       "author": "Unfiltered Raw",
       "supportedTypes": [
         "anime"
@@ -991,8 +991,8 @@
     {
       "id": "animexin",
       "name": "AnimeXin",
-      "description": "AniList-mapped AnimeXin AnimeStream provider with native Vidstreaming AES-CBC encrypt-ajax extraction and provider-bound WebView fallback for OK.ru, Dailymotion, GDrive, YouTube and other original Kotlin extractor routes.",
-      "version": "1.0.0",
+      "description": "AnimeStream-compatible AniList/season/episode API adapter with Kotlin Vidstreaming AES-CBC parameter, ID and source decryption; shared OK.ru/Dailymotion/Dood/GDrive/YouTube extractors and identity-bound native HLS/DASH relay.",
+      "version": "1.0.1",
       "formats": [
         "m3u8",
         "mp4",
@@ -1035,8 +1035,8 @@
     {
       "id": "anizone",
       "name": "AniZone",
-      "description": "AniList-mapped AniZone Livewire provider with rate-limited CSRF/snapshot calls, exact episode/server selection, Vidstack HLS and observed subtitle relay.",
-      "version": "1.0.0",
+      "description": "AniList-mapped AniZone Livewire snapshot/CSRF handling, cursor pagination, 419 refresh retry, server selection, Vidstack audio/subtitle preservation and native HLS relay.",
+      "version": "1.0.1",
       "formats": [
         "m3u8"
       ],
@@ -1056,8 +1056,8 @@
     {
       "id": "aniwaves",
       "name": "AniWaves",
-      "description": "AniList-mapped AniWaves provider with Kotlin RC4 simple-hash VRF, AJAX episode/server resolution, EchoVideo/Dood sources, native numeric-HLS decoding and subtitle relay. BYSE verification remains user-mediated.",
-      "version": "1.0.0",
+      "description": "AniWaves AniList mapping, Kotlin VRF/API extraction, EchoVideo and Dood routes, identity-bound native HLS proxy with numeric-byte playlist decoding and ENDLIST repair; verification challenges remain user-mediated.",
+      "version": "1.0.1",
       "formats": [
         "m3u8",
         "mp4"
