@@ -23,10 +23,88 @@ async function astHls(url,locale,id,ep,hardSubLocale){if(!url||!/^https:\/\//i.t
 async function astBaseProviderGetStreams(anilistId,mediaType,season,episode,extra){try{var c=Object.assign({},astCtx(),extra||{}),id=String(anilistId||c.anilistId||""),ep=Number(episode||c.episodeNumber||0);if(mediaType!=="anime"||!/^[1-9]\d*$/.test(id)||!Number.isFinite(ep)||ep<=0)return[];var meta=await astMeta(id,c),cid=await astFind(meta,c);if(!cid)return[];var details=await(await astFetch(AST_BASE+"/api/v1/series/"+cid)).json(),seasons=details.seasons||[],wantSeason=Number(season||c.season||0),matches=[];for(var s=0;s<seasons.length;s++){var sn=Number(seasons[s].season_number||s+1),sid=seasons[s].content_id;if(!sid||(wantSeason&&sn!==wantSeason))continue;var count=Number(seasons[s].episode_count||20),pages=Math.max(1,Math.ceil(count/20)),seasonItems=[];for(var pg=1;pg<=pages;pg++){var ed=await(await astFetch(AST_BASE+"/api/v1/season/"+sid+"/episodes?limit=20&page="+pg)).json(),pageItems=Array.isArray(ed)?ed:(ed.episodes||ed.items||[]);seasonItems=seasonItems.concat(pageItems);if(pageItems.length===0)break;}seasonItems.forEach(function(x){if(Math.abs(Number(x.episode_number)-ep)<0.0001&&x.content_id)matches.push({episode:x,season:sn});});}var uniqueMatches={},unique=[];matches.forEach(function(x){var key=String(x.episode.content_id);if(!uniqueMatches[key]){uniqueMatches[key]=true;unique.push(x);}});if(unique.length!==1){if(unique.length>1)console.log("[AnimeStream] ambiguous episode number "+ep+" across seasons; pass exact season to resolve safely");return[];}var selected=unique[0].episode;var media=await(await astFetch(AST_BASE+"/api/v1/episode/"+selected.content_id+"/media/hls/ja-JP")).json(),versions=media.versions&&media.versions.hls||[],all=[];if(media.hls)all.push(media.hls);all=all.concat(versions);var pref=String(c.preferredAudio||"sub").toLowerCase();function audioRank(item){var locale=String(item.locale||"").toLowerCase();if(pref==="dub"||pref==="en"||pref==="en-us"||pref==="english")return locale.indexOf("en")===0?0:1;if(pref==="hi"||pref==="hi-in"||pref==="hindi")return locale.indexOf("hi")===0?0:1;if(pref==="ja"||pref==="ja-jp"||pref==="sub"||pref==="japanese")return locale.indexOf("ja")===0?0:1;return locale.indexOf(pref)>=0?0:1;}all.sort(function(a,b){return audioRank(a)-audioRank(b);});var out=[],seenLocales={};for(var k=0;k<all.length;k++){var item=all[k]||{},locale=item.locale||"ja-JP",playlist=item.playlist||"",label=astLocaleName(locale);if(!playlist||seenLocales[label])continue;seenLocales[label]=true;var main=await astHls(astAbs(playlist,AST_BASE),locale,id,ep,"");out=out.concat(main);var hardSubs=item.hard_subs||item.hardSubs||[];for(var h=0;h<hardSubs.length;h++){var sub=hardSubs[h]||{},subPlaylist=sub.playlist||"";if(!subPlaylist)continue;out=out.concat(await astHls(astAbs(subPlaylist,AST_BASE),locale,id,ep,sub.locale||"en-US"));}}var seen={};return out.filter(function(x){if(!x||seen[x.url])return false;seen[x.url]=1;return true;});}catch(e){console.log("[AnimeStream] "+String(e&&e.message||e));return[];}}
 
 var astBaseGetStreams=astBaseProviderGetStreams;
+function astB64Bytes(value){
+ var raw=atob(String(value||"").replace(/\s+/g,""));
+ var out=new Uint8Array(raw.length);
+ for(var i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+ return out;
+}
+function astBytesB64(bytes){
+ var raw="";
+ for(var i=0;i<bytes.length;i++)raw+=String.fromCharCode(bytes[i]);
+ return btoa(raw);
+}
+async function astCryptoHandler(value,ivBytes,keyBytes,encrypt){
+ if(typeof crypto==="undefined"||!crypto.subtle)throw new Error("WebCrypto AES-CBC unavailable");
+ var key=await crypto.subtle.importKey("raw",keyBytes,{name:"AES-CBC"},false,[encrypt?"encrypt":"decrypt"]);
+ if(encrypt){
+  var encrypted=await crypto.subtle.encrypt({name:"AES-CBC",iv:ivBytes},key,new TextEncoder().encode(String(value)));
+  return astBytesB64(new Uint8Array(encrypted));
+ }
+ var decrypted=await crypto.subtle.decrypt({name:"AES-CBC",iv:ivBytes},key,astB64Bytes(value));
+ return new TextDecoder().decode(decrypted);
+}
+function astClassValue(html,tag,classNeedle){
+ var re=new RegExp("<"+tag+"\\b[^>]*class\\s*=\\s*(['\"])([^'\"]*)\\1[^>]*>","i");
+ var m=re.exec(String(html||""));
+ if(!m||String(m[2]).indexOf(classNeedle)<0)return "";
+ return String(m[2]);
+}
+async function astVidstreaming(embedUrl,label,id,ep,language){
+ try{
+  var page=await fetch(embedUrl,{headers:{"User-Agent":AST_USER_AGENT,"Accept":"text/html,application/xhtml+xml,*/*","Referer":embedUrl}});
+  if(!page||!page.ok)throw new Error("Vidstreaming page HTTP "+(page?page.status:"network"));
+  var html=await page.text();
+  var wrapper=astClassValue(html,"div","wrapper"),body=astClassValue(html,"body","container-"),content=astClassValue(html,"div","videocontent");
+  var ivDigits=(wrapper.match(/container-(\d+)/i)||[])[1]||"";
+  var keyDigits=(body.match(/container-(\d+)/i)||[])[1]||"";
+  var decryptDigits=(content.match(/videocontent-(\d+)/i)||[])[1]||"";
+  if(!ivDigits||!keyDigits||!decryptDigits)throw new Error("Vidstreaming AES material missing");
+  var script=(html.match(/<script\b[^>]*data-value=(['"])(.*?)\1[^>]*>/i)||[])[2]||"";
+  if(!script)throw new Error("Vidstreaming encrypted AJAX parameters missing");
+  var iv=new TextEncoder().encode(ivDigits),secretKey=new TextEncoder().encode(keyDigits),decryptKey=new TextEncoder().encode(decryptDigits);
+  if(iv.length!==16||[16,24,32].indexOf(secretKey.length)<0||[16,24,32].indexOf(decryptKey.length)<0)throw new Error("Vidstreaming AES key dimensions invalid");
+  var decryptedParams=await astCryptoHandler(script,iv,secretKey,false);
+  var amp=decryptedParams.indexOf("&"),ajaxParams=amp>=0?decryptedParams.substring(amp+1):decryptedParams;
+  var parsed=new URL(embedUrl),sourceId=parsed.searchParams.get("id");
+  if(!sourceId)throw new Error("Vidstreaming source ID missing");
+  var encryptedId=await astCryptoHandler(sourceId,iv,secretKey,true);
+  var ajaxUrl="https://"+parsed.host+"/encrypt-ajax.php?id="+encodeURIComponent(encryptedId)+"&"+ajaxParams+"&alias="+encodeURIComponent(sourceId);
+  var ajax=await fetch(ajaxUrl,{headers:{"User-Agent":AST_USER_AGENT,"Accept":"application/json, text/plain, */*","Referer":embedUrl,"X-Requested-With":"XMLHttpRequest"}});
+  if(!ajax||!ajax.ok)throw new Error("Vidstreaming AJAX HTTP "+(ajax?ajax.status:"network"));
+  var ajaxJson=await ajax.json(),encryptedData=ajaxJson&&ajaxJson.data;
+  if(typeof encryptedData!=="string"||!encryptedData)throw new Error("Vidstreaming encrypted source payload missing");
+  var plain=await astCryptoHandler(encryptedData,iv,decryptKey,false),decoded=JSON.parse(plain),sources=decoded&&decoded.source;
+  if(!Array.isArray(sources)||!sources.length)return[];
+  var qualitySuffix=parsed.searchParams.has("token")?" (Vid-mp4 - Gogostream)":" (Vid-mp4 - Vidstreaming)";
+  var prefix=String(label||"AnimeXin"),headers={"User-Agent":AST_USER_AGENT,"Referer":embedUrl},out=[],auto=[];
+  if(sources.length===1&&String(sources[0].type||"").toLowerCase()==="hls"){
+    var hlsUrl=String(sources[0].file||"");
+    if(!/^https:\/\//i.test(hlsUrl))return[];
+    return await astHls(hlsUrl,language||"multi",String(id),Number(ep),"");
+  }
+  for(var i=0;i<sources.length;i++){
+    var source=sources[i]||{},file=String(source.file||"");
+    if(!/^https:\/\//i.test(file))continue;
+    if(String(source.type||"").toLowerCase()==="hls"){
+      out=out.concat(await astHls(file,language||"multi",String(id),Number(ep),""));
+      continue;
+    }
+    var rawLabel=String(source.label||"Auto").toLowerCase().replace(/\s+/g,"");
+    var q=(rawLabel.match(/(2160|1440|1080|720|480|360|240|144)p?/i)||[])[1];
+    var quality=q?q+"p":"Auto";
+    var candidate={name:prefix+" - "+rawLabel+qualitySuffix,title:prefix+" - "+rawLabel+qualitySuffix,url:file,quality:quality,type:"mp4",provider:AST_ID,language:language||"multi",headers:headers,subtitles:[],anilistId:String(id),episodeNumber:Number(ep)};
+    if(rawLabel==="auto")auto.push(candidate);else out.push(candidate);
+  }
+  out.sort(function(a,b){return Number((b.quality.match(/\d+/)||[])[0]||0)-Number((a.quality.match(/\d+/)||[])[0]||0);});
+  return out.concat(auto);
+ }catch(error){console.log("[AnimeXin] Vidstreaming extractor failed: "+String(error&&error.message||error));return[];}
+}
 async function astResolveEmbed(embedUrl,label,id,ep,pageUrl,language){
  var host=String(embedUrl||"").toLowerCase(),ext=globalThis.RAWAnimeExtractors||{},options={provider:AST_ID,anilistId:String(id),episodeNumber:Number(ep),language:language||"multi",labelPrefix:label,pageHeaders:{"User-Agent":AST_USER_AGENT,"Referer":pageUrl||AST_BASE+"/"},log:function(m){console.log(m);}};
  if(host.indexOf("ok.ru")>=0&&ext.okru)return await ext.okru(embedUrl,options);
  if(host.indexOf("dood")>=0&&ext.dood)return await ext.dood(embedUrl,options);
+  if(host.indexOf("vidstreaming")>=0)return await astVidstreaming(embedUrl,label,id,ep,language);
  var bridge=globalThis.RAW_HOST;
  if(bridge&&typeof bridge.resolveAnimeEmbed==="function"){
   var r=await bridge.resolveAnimeEmbed({capability:"raw.anime.webview-stream",version:1,provider:AST_ID,anilistId:String(id),episodeNumber:Number(ep),embedUrl:String(embedUrl),pageUrl:String(pageUrl||AST_BASE+"/"),headers:options.pageHeaders,timeoutMs:15000});
@@ -44,4 +122,4 @@ async function getStreams(anilistId,mediaType,season,episode,extra){
 }
 
 if(typeof globalThis!=="undefined")globalThis.getStreams=getStreams;
-if(typeof module!=="undefined"&&module.exports)module.exports={getStreams:getStreams,inspectPlaylist:astInspectPlaylist,resolveEmbed:astResolveEmbed};
+if(typeof module!=="undefined"&&module.exports)module.exports={getStreams:getStreams,inspectPlaylist:astInspectPlaylist,resolveEmbed:astResolveEmbed,vidstreaming:astVidstreaming,cryptoHandler:astCryptoHandler};
