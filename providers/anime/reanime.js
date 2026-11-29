@@ -337,7 +337,7 @@ async function raResolveServer(server, base, anilistId, episode, context) {
     outroStart: raMediaTime(embedData.outro_chapter, "start"),
     outroEnd: raMediaTime(embedData.outro_chapter, "end"),
     anilistId: String(anilistId),
-    episodeNumber: Number(ep)
+    episodeNumber: Number(episode)
   };
 }
 async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
