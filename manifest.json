@@ -342,7 +342,10 @@
       "filename": "providers/anime/animesogo.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
       "contentLanguage": []
     },
     {
@@ -378,7 +381,10 @@
       "filename": "providers/anime/animesuge.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
       "contentLanguage": []
     },
     {
@@ -548,7 +554,10 @@
       "filename": "providers/anime/anisnatch.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
       "contentLanguage": []
     },
     {
@@ -893,7 +902,9 @@
       "filename": "providers/anime/reanime.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
+      "formats": [
+        "m3u8"
+      ],
       "contentLanguage": []
     },
     {
@@ -908,7 +919,9 @@
       "filename": "providers/anime/senshi.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
+      "formats": [
+        "m3u8"
+      ],
       "contentLanguage": []
     },
     {
