@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -313,6 +313,32 @@
         "kn",
         "ko",
         "multi"
+      ]
+    },
+    {
+      "id": "animeworldindia",
+      "name": "AnimeWorld India",
+      "description": "AniList exact-title mapping, detail-page season_list episode selection, WordPress episode API, Mystream-only watch resolution with PHPSESSID session cookie, observed HLS variants and Kotlin language filtering. Other server types fail closed; kept disabled pending RAW Android/MPV acceptance.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeworldindia.js",
+      "enabled": false,
+      "hasSettings": false,
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "bn",
+        "en",
+        "hi",
+        "ja",
+        "ml",
+        "mr",
+        "ta",
+        "te"
       ]
     },
     {
