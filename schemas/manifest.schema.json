@@ -71,48 +71,6 @@
         },
         "requestContext": {
           "const": "globalThis.__CALL_ARGS__"
-        },
-        "animeCallArguments": {
-          "const": [
-            "anilistId",
-            "mediaType",
-            "season",
-            "episode"
-          ]
-        },
-        "animeContract": {
-          "type": "object",
-          "required": [
-            "identity",
-            "idArgument",
-            "mediaType",
-            "requestContext",
-            "candidateIdentityFields"
-          ],
-          "properties": {
-            "identity": {
-              "const": "AniList"
-            },
-            "idArgument": {
-              "const": "anilistId"
-            },
-            "mediaType": {
-              "const": "anime"
-            },
-            "requestContext": {
-              "const": "globalThis.__CALL_ARGS__"
-            },
-            "candidateIdentityFields": {
-              "const": [
-                "anilistId",
-                "episodeNumber"
-              ]
-            },
-            "identityResolution": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -157,14 +115,13 @@
             "items": {
               "enum": [
                 "movie",
-                "tv",
-                "anime"
+                "tv"
               ]
             }
           },
           "filename": {
             "type": "string",
-            "pattern": "^providers/(movie-tv|anime)/[A-Za-z0-9._-]+\\.js$"
+            "pattern": "^providers/movie-tv/[A-Za-z0-9._-]+\\.js$"
           },
           "enabled": {
             "type": "boolean"
