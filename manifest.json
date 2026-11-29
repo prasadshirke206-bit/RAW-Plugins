@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -705,7 +705,7 @@
     {
       "id": "anilab",
       "name": "AniLab",
-      "description": "Disabled: provider playback requires Kyoto Player's official app request-signature integration; no signature impersonation is included.",
+      "description": "AniLab catalogue entry intentionally fail-closed: the original Kotlin source requires an official-app request signature. RAW does not impersonate the official app or synthesize that signature; a legitimate host-owned integration is still required.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -720,7 +720,7 @@
     {
       "id": "animepahe",
       "name": "AnimePahe",
-      "description": "Disabled: current Kotlin flow depends on Cloudflare/session handling and native HLS/Kwik extractors; pending legitimate browser/session host support.",
+      "description": "AniList-mapped AnimePahe API provider with search/release session mapping and exact episode selection. Kwik/paheWin playback is delegated to RAW's identity-bound native WebView; Cloudflare verification remains user-mediated and is never automatically solved.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -780,7 +780,7 @@
     {
       "id": "aniwave",
       "name": "AniWave",
-      "description": "Disabled: depends on the upstream VRF/extractor chain and native HLS proxy; pending a host capability for those dependencies.",
+      "description": "Legacy AniWave AnikotoTheme provider with RC4 episode VRF, mirror-configured search/episode/server flow, MegaPlay extraction and RAW-native HLS/segment proxy. Requires a user-configured HTTPS mirror because the original AniWave service is discontinued; image-wrapped MPEG-TS segments use the provider-only native transform.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -795,7 +795,7 @@
     {
       "id": "av1encodes",
       "name": "AV1Encodes",
-      "description": "Disabled: current provider flow includes site verification/ad-check gates and native extractor dependencies; pending a legitimate session handoff.",
+      "description": "AniList-mapped AV1Encodes provider with season/resolution episode selection, download-page parsing, DDL token request and stream/watch/DASH candidate extraction. Unknown hosters use RAW's identity-bound WebView; verification gates remain user-mediated.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
