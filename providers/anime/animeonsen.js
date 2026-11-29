@@ -20,7 +20,7 @@ async function rawNativeEmbed(provider,embedUrl,label,language,id,ep,pageUrl,hea
 async function rawFetch(url,headers,timeoutMs){var timer;var res=await Promise.race([fetch(url,{headers:headers||{}}),new Promise(function(_,reject){timer=setTimeout(function(){reject(new Error("request timeout"));},timeoutMs||10000);})]).finally(function(){clearTimeout(timer);});if(!res||!res.ok)throw new Error("HTTP "+(res?res.status:"network"));return res;}
 async function rawJson(url,headers,timeoutMs){return(await rawFetch(url,headers,timeoutMs)).json();}
 
-async function aoApiHeaders(){if(!AO_TOKEN){var form="client_id="+encodeURIComponent("f296be26-28b5-4358-b5a1-6259575e23b7")+"&client_secret="+encodeURIComponent("349038c4157d0480784753841217270c3c5b35f4281eaee029de21cb04084235")+"&grant_type=client_credentials";var tokenRes=await rawFetch("https://auth.animeonsen.xyz/oauth/token",AO_HEADERS,10000);var tokenJson=await tokenRes.json();AO_TOKEN=String(tokenJson.access_token||"");if(!AO_TOKEN)throw new Error("AnimeOnsen OAuth token missing");}return Object.assign({},AO_HEADERS,{Authorization:"Bearer "+AO_TOKEN});}
+async function aoApiHeaders(){if(!AO_TOKEN){var form="client_id="+encodeURIComponent("f296be26-28b5-4358-b5a1-6259575e23b7")+"&client_secret="+encodeURIComponent("349038c4157d0480784753841217270c3c5b35f4281eaee029de21cb04084235")+"&grant_type=client_credentials";var tokenRes=await fetch("https://auth.animeonsen.xyz/oauth/token",{method:"POST",headers:Object.assign({},AO_HEADERS,{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/json"}),body:form});if(!tokenRes||!tokenRes.ok)throw new Error("AnimeOnsen OAuth HTTP "+(tokenRes?tokenRes.status:"network"));var tokenJson=await tokenRes.json();AO_TOKEN=String(tokenJson.access_token||"");if(!AO_TOKEN)throw new Error("AnimeOnsen OAuth token missing");}return Object.assign({},AO_HEADERS,{Authorization:"Bearer "+AO_TOKEN});}
 async function aoApiJson(url){var headers=await aoApiHeaders();var response=await fetch(url,{headers:headers});if(response.status===401){AO_TOKEN="";headers=await aoApiHeaders();response=await fetch(url,{headers:headers});}if(!response||!response.ok)throw new Error("AnimeOnsen API HTTP "+(response?response.status:"network"));return await response.json();}
 async function aoSearchToken(){if(AO_SEARCH_TOKEN)return AO_SEARCH_TOKEN;var html=await(await rawFetch(AO_SITE+"/",{"User-Agent":AO_UA,"Accept":"text/html"})).text();AO_SEARCH_TOKEN=(html.match(/<meta[^>]+name=["']ao-search-token["'][^>]+content=["']([^"']+)["']/i)||html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']ao-search-token["']/i)||[, ""])[1];return AO_SEARCH_TOKEN;}
 function aoTitle(x){return x.content_title||x.contentTitle||x.content_title_en||x.content_title_jp||"";}
@@ -40,11 +40,11 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   if(!/^https:\/\//i.test(stream))return[];
   var lang=String(c.preferredAudio||"sub");
   var subtitles=aoSubs(uri,video.metadata, c.preferredSubtitle||"en-US");
-  var headers=Object.assign({},AO_HEADERS,await aoApiHeaders());
+  var headers=Object.assign({},AO_HEADERS);
   var label="AnimeOnsen - Episode "+matched[0];
-  if(/\.m3u8(?:$|[?#])/i.test(stream)||String(uri.type||"").toLowerCase()==="hls")return await rawHls(AO_ID,stream,label,lang,headers,subtitles,id,ep);
-  var candidate=rawCandidate(AO_ID,stream,label,"720p","mp4",lang,headers,subtitles,id,ep);
-  return candidate?[candidate]:[];
+  if(/\.mpd(?:$|[?#])/i.test(stream)){var dash=rawCandidate(AO_ID,stream,label,"Auto","mpd",lang,headers,subtitles,id,ep);return dash?[dash]:[];}
+  if(/\.mp4(?:$|[?#])/i.test(stream)){var mp4=rawCandidate(AO_ID,stream,label,"Auto","mp4",lang,headers,subtitles,id,ep);return mp4?[mp4]:[];}
+  return await rawHls(AO_ID,stream,label,lang,headers,subtitles,id,ep);
  }catch(e){console.log("[AnimeOnsen] "+String(e&&e.message||e));return[];}
 }
 if(typeof globalThis!=="undefined")globalThis.getStreams=getStreams;
