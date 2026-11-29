@@ -14,7 +14,10 @@ const bundles = [
   "providers/anime/animotvslash.js",
   "providers/anime/anineko.js",
   "providers/anime/animesaga.js",
-  "providers/anime/anitusk.js"
+  "providers/anime/anitusk.js",
+  "providers/anime/animexin.js",
+  "providers/anime/anizone.js",
+  "providers/anime/aniwaves.js"
 ];
 
 const expectedRoutes = {
@@ -22,7 +25,10 @@ const expectedRoutes = {
   "providers/anime/animotvslash.js": ["ext.streamwish(", "ext.vidhide(", "ext.vidara(", "ext.abyss("],
   "providers/anime/anineko.js": ["ext.vidhide(", "ext.dood("],
   "providers/anime/animesaga.js": ["ext.vidhide(", "ext.dood("],
-  "providers/anime/anitusk.js": ["ext.vidhide(", "ext.dood(", "ext.streamwish(", "ext.vidara("]
+  "providers/anime/anitusk.js": ["ext.vidhide(", "ext.dood(", "ext.streamwish(", "ext.vidara("],
+  "providers/anime/animexin.js": ["shared.dood(", "shared.okru("],
+  "providers/anime/anizone.js": ["shared.dood("],
+  "providers/anime/aniwaves.js": ["shared.dood("]
 };
 
 test("shared-extractor provider bundles parse and preserve their routing integrations", () => {
