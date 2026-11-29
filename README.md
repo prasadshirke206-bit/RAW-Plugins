@@ -48,7 +48,7 @@ The JS anime providers are still being brought to behavior parity with their ori
 
 ## Current anime conversion scope
 
-The anime catalogue contains 27 provider entries, and all 27 are enabled in the manifest as requested. Twenty-three currently have non-placeholder QuickJS stream implementations at different parity stages; four entries are catalogue-enabled but their JavaScript entrypoints still fail closed until the missing implementation or required RAW-native host capability is completed. Catalogue enablement does not imply playback readiness.
+The anime catalogue contains 37 provider entries, and all 37 are enabled in the manifest as requested. Thirty-three have non-placeholder QuickJS stream implementations at different parity stages; four legacy entries remain fail-closed pending their missing implementation or required RAW-native host capability. Catalogue enablement does not imply playback readiness. The ten additional providers in version 1.4.0 include source-specific API/episode ports and explicit native session handoffs where cookies, Livewire state, cloud-drive sessions or verification pages cannot safely run in QuickJS.
 
 | Provider | Implemented in QuickJS | Known host/runtime boundary |
 |---|---|---|
@@ -74,6 +74,16 @@ The anime catalogue contains 27 provider entries, and all 27 are enabled in the 
 | AniMoTVSlash | Exact title lookup → episode/mirror parsing → shared StreamWish, VidHide, Vidara and Abyss extraction plus direct media | Filemoon challenge path is intentionally unsupported; native HLS validation remains |
 | AniNeko | Exact title lookup → episode/server buttons → shared Dood and VidHide extraction plus direct HLS/MP4 | Native loopback proxy and playlist/segment rewriting remain RAW host work |
 | AnimeStream | Exact title mapping → paginated season/episode API → locale, alternate-audio and hard-sub HLS playlists | Streams requiring the native encrypted-key proxy are omitted |
+| AnimeOnsen | Kotlin OAuth client-credentials API access, separate Meilisearch page token, content/episode mapping and native HLS/subtitle relay | OAuth refresh and live API response shapes need endpoint/device validation; API bearer tokens are never forwarded to the media proxy |
+| AnimeWorld India | Kotlin `season_list` and episode REST parsing, language selection and MyStream server detection | MyStream PHPSESSID and subsequent HLS fetches remain inside the RAW native WebView session; no cookie is copied into JS or candidate headers |
+| AnimeXin | AnimeStream API episode/HLS path and provider-specific OK.ru/Dood/native WebView hoster dispatch | Encrypted HLS key dependencies fail closed; several browser-based branches require native WebView and live device validation |
+| AnimeToki | Kotlin WordPress catalogue matching, worker-folder traversal and exact file/episode filtering | Cloud/Drive folder cookies remain native-only; worker download and cloud enumeration still require live endpoint/device verification |
+| AniZone | Alpine SSR item extraction, episode-number mapping and default-player native WebView handoff | Livewire pagination and non-default `setVideo` selections are not yet claimed as complete; device verification required |
+| AniWaves | Kotlin simple-hash RC4/Base64 VRF, episode/server/source parsing, EchoVideo HLS and shared Dood extraction | Byse/BYFMS verification is delegated to native WebView; PoW/CAPTCHA is not automated; playlist/device validation remains |
+| AnimeGG | Kotlin anime search/detail/episode selectors, iframe traversal and `videoSources` parsing for MP4/HLS | Source markup changes and real-device startup/subtitle behavior need verification |
+| Animenosub | AnimeStream API episode/HLS path with shared VidMoly/StreamWish/Dood extractors and native fallback | Moon/Vtube/WolfStream browser/session paths depend on native WebView; encrypted-key HLS fails closed |
+| AnimeParadise | Kotlin REST search, LinkData ID/episode lookup, stream HLS wrapper and ASS-first subtitle preference | Manifest/subtitle relay and current API response shape require live device validation |
+| AnimeTake | Kotlin catalogue/episode parsing and redirect-script iframe extraction with native browser hoster fallback | Filemoon/Vidara/StreamTape browser-specific routes are handed to native WebView; session/quality parity requires device tests |
 | Animostream | AniList title matching, Blogger animeData season/server parsing, direct HLS/MP4, and shared Abyss, Dood, StreamTape, VidMoly, EmbedSeek and StreamWish extraction | UniversalExtractor and native playlist-proxy branches remain RAW host work; Filemoon challenge/PoW flow is intentionally unsupported |
 
 The original Kotlin source files under `anime/providers/` remain unchanged. The JavaScript files are separate runtime ports, not a claim that every Android-only capability can be reproduced inside QuickJS.
