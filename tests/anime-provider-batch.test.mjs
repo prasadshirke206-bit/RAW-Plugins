@@ -204,6 +204,58 @@ test("AniZone resolves exact episode through Livewire page state and Vidstack HL
   assert.equal(proxyCalls.length, 1);
 });
 
+test("AniZone follows every Livewire cursor page and retries a 419 with refreshed token/snapshot", async () => {
+  const animeUrl = "https://anizone.to/anime/fixture";
+  const initialHtml = String.raw`<main><div wire:snapshot="snapshot-0"></div></main>
+    <script data-csrf="csrf-0"></script>
+    <div x-data="items: JSON.parse('[\\u0022slug\\u0022:\\u00221\\u0022,\\u0022url\\u0022:\\u0022/anime/fixture/episode/1\\u0022,\\u0022title_list\\u0022:{\\u00221\\u0022:\\u0022One\\u0022},\\u0022summary\\u0022:\\u0022contains \\u0022quoted\\u0022 text\\u0022]'), nextCursor: 'cursor-1'">
+      <div x-intersect="loadMore"></div>
+    </div>`;
+  const calls = [];
+  let updateCount = 0;
+  const { context } = loadProvider("providers/anime/anizone.js", async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || "GET", body: init.body || "" });
+    if (String(url) === animeUrl && init.method !== "POST") {
+      return response('<main><div wire:snapshot="snapshot-1"></div></main><script data-csrf="csrf-1"></script>', { url });
+    }
+    if (String(url) === "https://anizone.to/livewire/update" && init.method === "POST") {
+      updateCount += 1;
+      const payload = JSON.parse(init.body);
+      if (updateCount === 1) {
+        assert.equal(payload.token, "csrf-0");
+        assert.equal(payload.components[0].snapshot, "snapshot-0");
+        assert.equal(payload.components[0].calls[0].method, "loadPage");
+        assert.deepEqual(payload.components[0].calls[0].params, ["cursor-1"]);
+        return response("expired", { status: 419, url: String(url) });
+      }
+      assert.equal(payload.token, "csrf-1");
+      assert.equal(payload.components[0].snapshot, "snapshot-1");
+      return response({
+        components: [{
+          snapshot: "snapshot-2",
+          effects: {
+            html: '<ul><li><a href="/anime/fixture/episode/2">Episode 2</a></li></ul>',
+            dispatches: [{
+              name: "items-loaded",
+              params: {
+                items: [{ slug: "2", url: "/anime/fixture/episode/2", title_list: { "1": "Two" } }],
+                nextCursor: "",
+                hasMore: false
+              }
+            }]
+          }
+        }, { url: String(url) });
+    }
+    throw new Error("Unexpected AniZone request: " + url);
+  });
+  const found = await context.module.exports.episodeList(initialHtml, animeUrl);
+  assert.deepEqual(found.items.map((x) => x.number), [1, 2]);
+  assert.equal(found.items[0].url, animeUrl + "/episode/1");
+  assert.equal(found.items[1].url, animeUrl + "/episode/2");
+  assert.equal(updateCount, 2);
+  assert.equal(calls.filter((x) => x.method === "GET" && x.url === animeUrl).length, 1);
+});
+
 test("AniWaves signs episode AJAX with Kotlin simple-hash RC4 and proxies EchoVideo HLS", async () => {
   const { getStreams, proxyCalls, logs, fetchCalls } = loadProvider("providers/anime/aniwaves.js", async (url) => {
     if (url === "https://aniwaves.tv/filter?keyword=fixture%20anime") {
