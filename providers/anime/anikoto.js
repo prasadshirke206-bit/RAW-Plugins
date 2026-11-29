@@ -583,3 +583,203 @@ function _aesCbcDecrypt(ct,key,iv){
   return out;
 }
 function _bytesToStr(b){var s='',i=0;while(i<b.length){var c=b[i++];if(c<0x80)s+=String.fromCharCode(c);else if(c<0xE0)s+=String.fromCharCode(((c&0x1f)<<6)|(b[i++]&0x3f));else if(c<0xF0)s+=String.fromCharCode(((c&0x0f)<<12)|((b[i++]&0x3f)<<6)|(b[i++]&0x3f));else{var cp=((c&0x07)<<18)|((b[i++]&0x3f)<<12)|((b[i++]&0x3f)<<6)|(b[i++]&0x3f);cp-=0x10000;s+=String.fromCharCode(0xD800+(cp>>10),0xDC00+(cp&0x3FF));}}return s;}
+
+
+/* RAW QuickJS adapter: AniList identity -> exact title/episode -> native candidates. */
+(function (root) {
+  var RAW_PROVIDER_ID = "anikoto";
+  var RAW_PROVIDER_NAME = "AniKoto";
+
+  function rawNormalizeTitle(value) {
+    return String(value || "").toLowerCase()
+      .replace(/&amp;/g, "and")
+      .replace(/&/g, " and ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^\s+|\s+$/g, "");
+  }
+
+  function rawTitleAliases(ctx) {
+    var out = [];
+    var seen = {};
+    function add(value) {
+      if (typeof value === "string") {
+        var clean = String(value).replace(/^\s+|\s+$/g, "");
+        var key = rawNormalizeTitle(clean);
+        if (key && !seen[key]) {
+          seen[key] = true;
+          out.push(clean);
+        }
+      } else if (Array.isArray(value)) {
+        for (var i = 0; i < value.length; i++) add(value[i]);
+      } else if (value && typeof value === "object") {
+        var preferred = ["english", "romaji", "native", "title", "name", "value"];
+        var used = {};
+        for (var j = 0; j < preferred.length; j++) {
+          if (Object.prototype.hasOwnProperty.call(value, preferred[j])) {
+            used[preferred[j]] = true;
+            add(value[preferred[j]]);
+          }
+        }
+        for (var k in value) if (!used[k]) add(value[k]);
+      }
+    }
+    add(ctx.title);
+    add(ctx.name);
+    add(ctx.englishTitle);
+    add(ctx.romajiTitle);
+    add(ctx.nativeTitle);
+    add(ctx.titles);
+    add(ctx.aliases);
+    add(ctx.titleAliases);
+    add(ctx.alternativeTitles);
+    return out.slice(0, 6);
+  }
+
+  function rawMappedSlug(ctx) {
+    var maps = ctx.providerMappings || {};
+    var value = maps[RAW_PROVIDER_ID] || maps[RAW_PROVIDER_NAME]
+      || (ctx.providerIds && ctx.providerIds[RAW_PROVIDER_ID])
+      || ctx[RAW_PROVIDER_ID + "Slug"] || ctx[RAW_PROVIDER_ID + "Id"];
+    if (value && typeof value === "object") {
+      value = value.slug || value.id || value.url || value.value || "";
+    }
+    if (typeof value !== "string" || !value) return "";
+    var slug = value.replace(/\/+$/g, "").split("/").pop();
+    try { slug = decodeURIComponent(slug); } catch (e) {}
+    return slug.replace(/^watch\//i, "");
+  }
+
+  function rawResolveExact(aliases, index, matches) {
+    if (index >= aliases.length) {
+      var keys = Object.keys(matches);
+      return Promise.resolve(keys.length === 1 ? matches[keys[0]] : null);
+    }
+    return Promise.resolve(search(aliases[index], 1, {})).then(function (rows) {
+      rows = Array.isArray(rows) ? rows : [];
+      var wanted = rawNormalizeTitle(aliases[index]);
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row || !row.id || rawNormalizeTitle(row.title) !== wanted) continue;
+        matches[String(row.id)] = { id: String(row.id), title: row.title || "" };
+      }
+      return rawResolveExact(aliases, index + 1, matches);
+    }).catch(function () {
+      return rawResolveExact(aliases, index + 1, matches);
+    });
+  }
+
+  function rawQuality(value) {
+    var s = String(value || "").toLowerCase();
+    if (s === "auto") return "Auto";
+    var m = s.match(/^(\d{3,4})p?$/);
+    if (!m) return "Auto";
+    var q = m[1] + "p";
+    var allowed = {
+      "2160p": 1, "1440p": 1, "1080p": 1, "720p": 1,
+      "480p": 1, "360p": 1, "240p": 1, "144p": 1
+    };
+    return allowed[q] ? q : "Auto";
+  }
+
+  function rawType(source) {
+    var raw = String(source.container || source.type || source.format || "").toLowerCase();
+    if (raw === "hls" || raw === "m3u8" || /\.m3u8(?:[?#]|$)/i.test(String(source.url || ""))) return "m3u8";
+    if (raw === "mp4" || /\.mp4(?:[?#]|$)/i.test(String(source.url || ""))) return "mp4";
+    if (raw === "mpd" || raw === "dash" || /\.mpd(?:[?#]|$)/i.test(String(source.url || ""))) return "mpd";
+    if (raw === "mkv" || /\.mkv(?:[?#]|$)/i.test(String(source.url || ""))) return "mkv";
+    return "";
+  }
+
+  async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
+    try {
+      var callArgs = (typeof globalThis !== "undefined" && globalThis.__CALL_ARGS__) || {};
+      var ctx = Object.assign({}, callArgs, extraArgs || {});
+      var canonicalId = String(ctx.anilistId || anilistId || "").trim();
+      var episodeNumber = Number(ctx.episodeNumber || ctx.episode || episode);
+      if (!/^\d+$/.test(canonicalId) || mediaType !== "anime"
+        || !Number.isInteger(episodeNumber) || episodeNumber < 1) return [];
+
+      var aliases = rawTitleAliases(ctx);
+      var mapped = rawMappedSlug(ctx);
+      if (!mapped && aliases.length === 0) return [];
+
+      var wantDub = /^(dub|en|eng|english)$/i.test(String(ctx.preferredAudio || ctx.audioPreference || ""));
+      var options = { category: wantDub ? "dub" : "sub" };
+      var selected = mapped
+        ? { id: mapped, title: "", mapped: true }
+        : await rawResolveExact(aliases, 0, {});
+      if (!selected || !selected.id) return [];
+
+      var detail = await getDetail(selected.id, options);
+      if (!detail || !Array.isArray(detail.episodes) || !detail.episodes.length) return [];
+
+      var detailTitle = rawNormalizeTitle(detail.title || "");
+      var titleVerified = aliases.some(function (alias) {
+        return rawNormalizeTitle(alias) === detailTitle;
+      });
+      if (aliases.length && !titleVerified) return [];
+      if (!aliases.length && !mapped) return [];
+
+      var episodeMatches = detail.episodes.filter(function (item) {
+        return item && Number(item.number) === episodeNumber && item.url;
+      });
+      if (episodeMatches.length !== 1) return [];
+
+      var rawSources = await getVideoSources(episodeMatches[0].url);
+      if (!Array.isArray(rawSources)) return [];
+
+      var output = [];
+      for (var i = 0; i < rawSources.length; i++) {
+        var source = rawSources[i];
+        if (!source || typeof source.url !== "string"
+          || !/^https:\/\/[^\s]+$/i.test(source.url)) continue;
+        var type = rawType(source);
+        if (!type) continue;
+
+        var headers = {};
+        if (source.headers && typeof source.headers === "object") {
+          for (var hk in source.headers) {
+            if (typeof source.headers[hk] === "string") headers[hk] = source.headers[hk];
+          }
+        }
+
+        var subtitles = [];
+        var tracks = Array.isArray(source.subtitles) ? source.subtitles : [];
+        for (var j = 0; j < tracks.length; j++) {
+          var track = tracks[j];
+          if (!track || typeof track.url !== "string" || !/^https:\/\/[^\s]+$/i.test(track.url)) continue;
+          var subtitle = {
+            url: track.url,
+            lang: String(track.lang || track.label || track.language || "und")
+          };
+          if (typeof track.format === "string" && track.format) subtitle.format = track.format;
+          subtitles.push(subtitle);
+        }
+
+        var language = String(source.audioLang || source.language
+          || (source.kind === "dub" ? "en" : "ja"));
+        output.push({
+          name: RAW_PROVIDER_NAME + " (" + rawQuality(source.quality) + ")",
+          title: String(detail.title || aliases[0] || RAW_PROVIDER_NAME)
+            + " - Episode " + episodeNumber,
+          url: source.url,
+          quality: rawQuality(source.quality),
+          type: type,
+          provider: RAW_PROVIDER_ID,
+          language: language,
+          headers: headers,
+          subtitles: subtitles,
+          anilistId: canonicalId,
+          episodeNumber: episodeNumber
+        });
+      }
+      return output;
+    } catch (error) {
+      try { console.error("[" + RAW_PROVIDER_NAME + "] getStreams failed:", error && error.message || error); } catch (_) {}
+      return [];
+    }
+  }
+
+  root.getStreams = getStreams;
+})(typeof globalThis !== "undefined" ? globalThis : this);

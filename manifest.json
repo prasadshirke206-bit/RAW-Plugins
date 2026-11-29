@@ -1,9 +1,9 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "manifestVersion": 1,
-  "description": "Official RAW streaming plugins for movies and TV.",
+  "description": "Official RAW streaming plugins for movies, TV and AniList-mapped anime.",
   "app": {
     "id": "com.unfilteredraw.app",
     "minimumVersion": "1.0.0"
@@ -18,7 +18,24 @@
       "season",
       "episode"
     ],
-    "requestContext": "globalThis.__CALL_ARGS__"
+    "requestContext": "globalThis.__CALL_ARGS__",
+    "animeCallArguments": [
+      "anilistId",
+      "mediaType",
+      "season",
+      "episode"
+    ],
+    "animeContract": {
+      "identity": "AniList",
+      "idArgument": "anilistId",
+      "mediaType": "anime",
+      "requestContext": "globalThis.__CALL_ARGS__",
+      "candidateIdentityFields": [
+        "anilistId",
+        "episodeNumber"
+      ],
+      "identityResolution": "Host-validated provider slug mapping or unique exact title-alias match"
+    }
   },
   "providers": [
     {
@@ -296,6 +313,68 @@
         "kn",
         "ko",
         "multi"
+      ]
+    },
+    {
+      "id": "anikoto",
+      "name": "AniKoto",
+      "description": "AniList-bound anime provider port. Exact title search and episode matching; resolves the source site's server list, mapper fallback and supported HLS/MP4 player sources. Dub selection is used only when requested and actually available.",
+      "version": "1.0.9",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/anikoto.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ja",
+        "en"
+      ]
+    },
+    {
+      "id": "animecube",
+      "name": "AnimeCube",
+      "description": "AniList-bound donghua provider port. Exact slug/title matching, season-tab episode selection and Dailymotion/Rumble source resolution. Source currently exposes Chinese audio with subtitles; no dub is advertised.",
+      "version": "1.0.5",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animecube.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "zh"
+      ]
+    },
+    {
+      "id": "hianime",
+      "name": "HiAnime",
+      "description": "AniList-bound anime provider port. Exact title and episode matching with sub/dub server selection, VidPlay/Zoko extraction, observed HLS renditions and subtitle tracks.",
+      "version": "1.2.2",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/hianime.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "ja",
+        "en"
       ]
     }
   ]
