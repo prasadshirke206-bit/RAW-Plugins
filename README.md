@@ -48,7 +48,7 @@ The JS anime providers are still being brought to behavior parity with their ori
 
 ## Current anime conversion scope
 
-The anime catalogue contains 27 provider entries, and all 27 are enabled in the manifest as requested. Twenty-three currently have non-placeholder QuickJS stream implementations at different parity stages; four entries are catalogue-enabled but their JavaScript entrypoints still fail closed until the missing implementation or required RAW-native host capability is completed. Catalogue enablement does not imply playback readiness.
+The anime catalogue contains 28 provider entries. Twenty-four have non-placeholder QuickJS stream implementations at different parity stages; four remain implementation-blocked and fail closed. ReAnime is the only anime provider enabled in the manifest for focused playback isolation; the other 27 entries remain disabled until their provider-specific fixtures and RAW Android/MPV acceptance checks are complete. Catalogue presence or a passing mocked test does not imply playback readiness.
 
 | Provider | Implemented in QuickJS | Known host/runtime boundary |
 |---|---|---|
@@ -60,6 +60,7 @@ The anime catalogue contains 27 provider entries, and all 27 are enabled in the 
 | Re:ANIME | Kotlin AniList ID check, exact episode/server mapping, JSON5 embed parsing and enc-dec token/stream flow; RAW native FlixProxy-compatible manifest wrapper, token inheritance, PNG/WebP prefix stripping and repeating XOR | Android/MPV playback, live endpoint validation and original preferences/skip-time metadata remain to be verified |
 | AnimeSogo | Kotlin `encodeAnimeSogoVrf` sequence, exact AniList title search, `data-ids` episode lookup, Sogo-specific server selectors, and visible direct HLS/MP4/MegaPlay sources | Native playlist/key proxy, full shared AnikotoTheme extractor coverage and Android/MPV playback remain incomplete |
 | AniSnatch | Dynamic site-config SMC request encoder, shuffled/chunked API payloads, marker/XOR/gzip response decoding, AniList title mapping, exact episode/server lookup and visible direct HLS/MP4 sources | Kotlin playlist/segment/key rewriting, full hoster extractor parity, settings preferences and Android/MPV playback remain incomplete |
+| AnimeOnsen | AniList → MAL identity verification, OAuth token flow, Meilisearch exact-title lookup, exact content/episode selection, subtitle mapping and observed HLS variant parsing | Depends on the upstream OAuth and homepage search-token flow; endpoint throttling/availability and real Android/MPV playback remain unverified; candidates fail closed on ambiguous mappings or missing episodes |
 | AniLight | AniList-backed API lookup, episode matching, public MegaPlay embed, AES-CBC source parsing, HLS variants and subtitles | Non-MegaPlay routes relying on WebView/Turnstile require a host-provided browser capability; QuickJS does not emulate that browser |
 | Miruro | AniList episode matching, secure-pipe envelope and XOR/gzip response decoding, provider/subtype fallback, rotating proxy configuration, direct HLS relay URLs and source subtitle tracks | Uses ordinary HTTP requests and fails closed on WAF/Cloudflare denial. Android-only embed extractors and local HLS relay are not emulated |
 | AniChan | AniList ID → episodes/servers API, direct HLS/MP4 and subtitle tracks | Non-direct embed resolvers are omitted |
