@@ -68,6 +68,7 @@ async function azLivewireRequest(state,episodeUrl,calls){
  return response;
 }
 async function azPostLivewire(state,episodeUrl,calls){
+ await azSchedule();
  if(!state.snapshot||!state.token)throw new Error("AniZone Livewire snapshot/CSRF state missing");
  var response=await fetch(AZ_BASE+"/livewire/update",{
   method:"POST",
@@ -82,7 +83,91 @@ async function azPostLivewire(state,episodeUrl,calls){
  var dispatches=effects.dispatches||[],loaded=dispatches.find(function(x){return x&&x.name==="items-loaded";});
  return {html:html,items:loaded&&Array.isArray(loaded.params&&loaded.params.items)?loaded.params.items:null,cursor:loaded&&loaded.params?String(loaded.params.nextCursor||""):"",hasMore:!!(loaded&&loaded.params&&loaded.params.hasMore)};
 }
+function azServerButtons(html){
+ var tags=String(html||"").match(/<button\b[^>]*wire:click=["'][^"']*setVideo[^"']*["'][^>]*>[\s\S]*?<\/button>/gi)||[];
+ return tags.map(function(tag){
+  var action=(tag.match(/wire:click=["']([^"']+)["']/i)||[])[1]||"",id=(action.match(/setVideo\(['"]?(\d+)['"]?\)/i)||[])[1];
+  if(!id)return null;
+  var disabled=/\sdisabled(?:\s|=|>)/i.test(tag),label=azText(tag);
+  return{id:String(id),disabled:disabled,label:label||("Server "+id)};
+ }).filter(Boolean);
+}
+function azVidstack(html){
+ var tags=String(html||"").match(/<[^>]*x-data=["'][^"']*vidstackPlayer[^"']*["'][^>]*>/gi)||[];
+ for(var i=0;i<tags.length;i++){
+  var x=(tags[i].match(/x-data=["']([^"']*)["']/i)||[])[1]||"",m=/JSON\.parse\('((?:[^'\\]|\\.)*)'\)/.exec(x);
+  if(!m)continue;
+  try{return JSON.parse(azUnescapeXData(m[1]));}catch(_){}
+ }
+ return null;
+}
+function azVideoData(html){
+ var config=azVidstack(html),media=config&&config.src||((String(html||"").match(/<media-player\b[^>]*src=["']([^"']+)["']/i)||[])[1]||"");
+ var subtitles=[];
+ if(config&&Array.isArray(config.subtitles)){
+  subtitles=config.subtitles.map(function(x){return x&&x.file?{url:String(x.file).replace(/\\\//g,"/"),lang:x.title||"Subtitle"}:null;}).filter(Boolean);
+ }else{
+  var tracks=String(html||"").match(/<track\b[^>]*kind=["']subtitles["'][^>]*>/gi)||[];
+  subtitles=tracks.map(function(x){var u=(x.match(/src=["']([^"']+)["']/i)||[])[1]||"",lang=(x.match(/label=["']([^"']+)["']/i)||[])[1]||"Subtitle";return u?{url:u.replace(/\\\//g,"/"),lang:lang}:null;}).filter(Boolean);
+ }
+ return{url:media,subtitles:subtitles};
+}
+function azOwnedLocal(url){return /^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}(?:\/dash\/[a-f0-9]{32})?\?/i.test(String(url||""));}
+function azProxyTrack(track,headers){
+ var host=globalThis.RAW_HOST;if(!host||typeof host.createAnimeMediaProxy!=="function")return null;
+ var url=String(track&&track.url||"");if(!/^https:\/\//i.test(url))return null;
+ try{var local=String(host.createAnimeMediaProxy({url:url,headers:headers,options:{}})||"");if(!azOwnedLocal(local))return null;return{url:local,lang:track.lang||"Subtitle",format:/\.ass(?:$|[?#])/i.test(url)?"ass":"vtt"};}catch(_){return null;}
+}
+async function azMediaCandidates(media,label,id,ep,episodeUrl,language){
+ var url=String(media&&media.url||"");if(!/^https:\/\//i.test(url))return[];
+ var headers={"User-Agent":AZ_UA,"Referer":episodeUrl},subs=(media.subtitles||[]).map(function(x){return azProxyTrack(x,headers);}).filter(Boolean);
+ if(/\.m3u8(?:$|[?#])/i.test(url)){
+  var res=await azFetch(url,headers),body=await res.text();if(body.indexOf("#EXTM3U")<0)return[];
+  var host=globalThis.RAW_HOST;if(!host||typeof host.createAnimeMediaProxy!=="function")return[];
+  var local=String(host.createAnimeMediaProxy({url:url,headers:headers,options:{rewriteManifests:true}})||"");
+  if(!azOwnedLocal(local))return[];
+  return[{name:label,title:label,url:local,quality:"Auto",type:"m3u8",provider:AZ_ID,language:language||"multi",headers:{},subtitles:subs,anilistId:String(id),episodeNumber:Number(ep)}];
+ }
+ if(/\.mpd(?:$|[?#])/i.test(url)){
+  var host2=globalThis.RAW_HOST;if(!host2||typeof host2.createAnimeMediaProxy!=="function")return[];
+  var dash=String(host2.createAnimeMediaProxy({url:url,headers:headers,options:{rewriteDashManifest:true}})||"");
+  if(!azOwnedLocal(dash))return[];
+  return[{name:label,title:label,url:dash,quality:"Auto",type:"mpd",provider:AZ_ID,language:language||"multi",headers:{},subtitles:subs,anilistId:String(id),episodeNumber:Number(ep)}];
+ }
+ if(/\.(?:mp4|mkv|webm)(?:$|[?#])/i.test(url)){
+  return[{name:label,title:label,url:url,quality:"Auto",type:/\.mp4(?:$|[?#])/i.test(url)?"mp4":"mp4",provider:AZ_ID,language:language||"multi",headers:headers,subtitles:subs,anilistId:String(id),episodeNumber:Number(ep)}];
+ }
+ return await azNativePage(url,label,id,ep,episodeUrl,language);
+}
+async function azResolveSelectedVideo(episodeUrl,initialHtml,state,button,id,ep,language){
+ var html=initialHtml;
+ if(button&&!button.disabled){
+  var changed=await azPostLivewire(state,episodeUrl,[{path:"",method:"setVideo",params:[Number(button.id)||0]}]);
+  html=changed.html;
+ }
+ var media=azVideoData(html),label="AniZone - Episode "+ep+(button&&button.label?" - "+button.label:"");
+ if(media.url)return await azMediaCandidates(media,label,id,ep,episodeUrl,language);
+ return await azNativePage(episodeUrl,label,id,ep,episodeUrl,language);
+}
 async function azNativePage(url,label,id,ep,pageUrl,language){var host=globalThis.RAW_HOST;if(!host||typeof host.resolveAnimeEmbed!=="function")return[];try{var r=await host.resolveAnimeEmbed({capability:"raw.anime.webview-stream",version:1,provider:AZ_ID,anilistId:String(id),episodeNumber:Number(ep),embedUrl:url,pageUrl:pageUrl,headers:{"User-Agent":AZ_UA,"Referer":pageUrl},timeoutMs:15000});if(!r||r.status!=="resolved"||String(r.anilistId)!==String(id)||Number(r.episodeNumber)!==Number(ep)||!Array.isArray(r.streams)){if(r&&r.status==="needs_user_action")console.log("[AniZone] player requires user action");return[];}var subs=(r.subtitles||[]).filter(function(s){return s&&/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\//i.test(String(s.url||""));});return r.streams.map(function(s){var p=String(s.protocol||"").toLowerCase(),u=String(s.url||"");if(!/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\//i.test(u)||["hls","dash","mp4"].indexOf(p)<0)return null;return{name:label,title:label,url:u,quality:"Auto",type:p==="hls"?"m3u8":p==="dash"?"mpd":"mp4",provider:AZ_ID,language:language||"multi",headers:{},subtitles:subs,anilistId:String(id),episodeNumber:Number(ep)};}).filter(Boolean);}catch(e){console.log("[AniZone] native player resolution: "+String(e&&e.message||e));return[];}}
-async function getStreams(anilistId,mediaType,season,episode,extra){try{var c=Object.assign({},globalThis.__CALL_ARGS__||{},extra||{}),id=String(anilistId||c.anilistId||""),ep=Number(episode||c.episodeNumber||0);if(mediaType!=="anime"||!/^[1-9]\d*$/.test(id)||!Number.isFinite(ep)||ep<=0)return[];var meta=await azMeta(id,c),animeUrl=await azFind(meta,c);if(!animeUrl)return[];var found=await azEpisodeLinks(animeUrl),matches=found.episodes.filter(function(x){return Math.abs(x.number-ep)<0.0001;});if(matches.length!==1)return[];var episodeUrl=matches[0].url,episodeHtml=await(await azFetch(episodeUrl,{"Referer":animeUrl})).text(),buttons=episodeHtml.match(/<button\b[^>]*wire:click=["'][^"']*setVideo[^"']*["'][^>]*>/gi)||[],defaultButton=buttons.find(function(b){return /\sdisabled(?:\s|=|>)/i.test(b);}),playerUrl=episodeUrl;var media=(episodeHtml.match(/<media-player[^>]*src=["']([^"']+)["']/i)||[])[1];if(media&&/^https:\/\//i.test(media)){var h=globalThis.RAW_HOST;if(h&&h.createAnimeMediaProxy){var local=String(h.createAnimeMediaProxy({url:media,headers:{"User-Agent":AZ_UA,"Referer":AZ_BASE+"/"},options:{rewriteManifests:true}})||"");if(/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\//i.test(local))return[{name:"AniZone - "+(matches[0].title||"Episode "+ep),title:"AniZone - "+(matches[0].title||"Episode "+ep),url:local,quality:"Auto",type:"m3u8",provider:AZ_ID,language:String(c.preferredAudio||"multi"),headers:{},subtitles:[],anilistId:id,episodeNumber:ep}];}}var label="AniZone - "+(matches[0].title||"Episode "+ep)+(defaultButton?" - Default":"");return await azNativePage(playerUrl,label,id,ep,animeUrl,String(c.preferredAudio||"multi"));}catch(e){console.log("[AniZone] "+String(e&&e.message||e));return[];}}
+async function getStreams(anilistId,mediaType,season,episode,extra){
+ try{
+  var c=Object.assign({},globalThis.__CALL_ARGS__||{},extra||{}),id=String(anilistId||c.anilistId||""),ep=Number(episode||c.episodeNumber||0);
+  if(mediaType!=="anime"||!/^[1-9]\d*$/.test(id)||!Number.isFinite(ep)||ep<=0)return[];
+  var meta=await azMeta(id,c),animeUrl=await azFind(meta,c);if(!animeUrl)return[];
+  var found=await azEpisodeLinks(animeUrl),matches=found.episodes.filter(function(x){return Math.abs(x.number-ep)<0.0001;});
+  if(matches.length!==1)return[];
+  var episodeUrl=matches[0].url,episodeResponse=await azFetch(episodeUrl,{"Referer":animeUrl}),episodeHtml=await episodeResponse.text();
+  var state=found.state||{snapshot:"",token:""};
+  state.snapshot=azSnapshot(episodeHtml)||state.snapshot;
+  state.token=azCsrf(episodeHtml)||state.token;
+  var buttons=azServerButtons(episodeHtml),selected=buttons.length?buttons:[{id:"0",disabled:true,label:"Default"}],out=[],seen={};
+  for(var i=0;i<selected.length;i++){
+   var candidates=await azResolveSelectedVideo(episodeUrl,episodeHtml,state,selected[i],id,ep,String(c.preferredAudio||"multi"));
+   candidates.forEach(function(item){if(item&&!seen[item.url]){seen[item.url]=true;out.push(item);}});
+  }
+  return out;
+ }catch(e){console.log("[AniZone] "+String(e&&e.message||e));return[];}
+}
 if(typeof globalThis!=="undefined")globalThis.getStreams=getStreams;
 if(typeof module!=="undefined"&&module.exports)module.exports={getStreams:getStreams,decodeXData:azDecodeXData,episodeLinks:azEpisodeLinks,postLivewire:azPostLivewire};
