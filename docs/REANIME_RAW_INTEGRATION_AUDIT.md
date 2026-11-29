@@ -7,9 +7,14 @@
 - `RawAnimeMediaProxyManager.kt` already recognizes provider ID `reanime`, limits its special transform options to ReAnime, validates the 16-byte XOR mask, permits only the exact `https://enc-dec.app/api/parse-flixcloud` wrapper endpoint, supports token query inheritance, wraps manifests, rewrites HLS playlist URIs, strips PNG/WebP headers, XOR-decodes segments, and repairs malformed ReAnime bandwidth values.
 - `RawAnimeMediaProxyTransforms.kt` contains the ReAnime segment decode and bandwidth normalization functions.
 
-### Known compatibility concern to verify
+### Android runtime integration confirmed in the uploaded RAW project snapshot
 
-The ReAnime JS calls `globalThis.__raw_create_media_proxy` directly. The Android JS binding injects that native function and its wrapper. The integration guide included in the uploaded RAW snapshot predates ReAnime in its registered-provider list, so the actual plugin catalogue/descriptor synchronization must be checked in the current APK build.
+- `RawPluginRepository.readProviderDefinitions` reads each manifest entry's `enabled` flag and filters providers by requested media type before downloading provider scripts.
+- `RawPluginExtensionSynchronizer.ensureReady(ANIME)` registers only the anime definitions returned by that enabled-provider filter.
+- `RawPluginExtensionDescriptorFactory` maps `supportedTypes: ["anime"]` to RAW's `MediaType.ANIME`.
+- `RawPluginRuntime` exposes `__raw_create_media_proxy` to QuickJS and validates loopback proxy ownership against provider ID, AniList ID and episode identity.
+
+Therefore, publishing the manifest with only ReAnime enabled is the correct isolation mechanism for this RAW app snapshot. A full refresh is needed to prune any previously registered anime providers after the manifest update; the next normal repository sync should then load ReAnime alone.
 
 ### Source parity items still requiring full line-by-line verification
 
@@ -24,4 +29,4 @@ The ReAnime JS calls `globalThis.__raw_create_media_proxy` directly. The Android
 3. Device test captures the native proxy session URL and confirms master manifest, child playlist, media segments, subtitle fetch, seek/rebuffer and sustained MPV playback.
 4. Confirm candidate identity is the exact AniList ID + selected episode; no fallback to approximate title or inferred episode number.
 
-**Status: infrastructure exists in RAW; parity and live device playback are not yet proven. Do not describe ReAnime as fully working until all four gates pass.**
+**Current rollout: ReAnime is the only publisher-enabled anime provider in `manifest.json`; the other 26 anime providers are retained but disabled for this test phase. Movie/TV provider flags are unchanged. Infrastructure exists in RAW; parity and live device playback are not yet proven. Do not describe ReAnime as fully working until all four gates pass.**
