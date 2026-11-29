@@ -119,8 +119,8 @@ test("AnimeGG preserves each Kotlin subbed/dubbed tab's language identity", asyn
     preferredAudio: "sub"
   });
   assert.equal(streams.length, 2);
-  assert.deepEqual(streams.map((x) => x.language), ["sub", "dub"]);
-  assert.deepEqual(streams.map((x) => x.quality), ["1080p", "720p"]);
+  assert.deepEqual(Array.from(streams.map((x) => x.language)), ["sub", "dub"]);
+  assert.deepEqual(Array.from(streams.map((x) => x.quality)), ["1080p", "720p"]);
   assert.ok(streams[0].name.includes("[SUBBED]"));
   assert.ok(streams[1].name.includes("[DUBBED]"));
 });
@@ -203,7 +203,7 @@ test("all four added adapters retain distinct provider IDs and episode identity 
   };
   for (const id of ids) {
     const { source } = loadProvider(id);
-    assert.match(source, new RegExp("var\\\\s+" + expected[id] + "\\\\s*=\\\\s*['\\\"]" + id + "['\\\"]"), id);
+    assert.match(source, new RegExp("var\\s+" + expected[id] + "\\s*=\\s*['\\\"]" + id + "['\\\"]"), id);
     assert.match(source, /episodeNumber/, id + " episode identity");
   }
 });
