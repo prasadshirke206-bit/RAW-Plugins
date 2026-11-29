@@ -4,7 +4,7 @@
  * AES-CBC/HMAC stream signing. Browser-only session challenges remain native-host work.
  */
 var ANIWAVE_ID = "aniwave";
-var ANIWAVE_MIRRORS = [];
+var ANIWAVE_MIRRORS = ["https://animewave.to", "https://aniwave.cz"];
 var ANIWAVE_MAPPER = "https://mapper.nekostream.site/api";
 var ANIWAVE_MEGA_KEY = "i?LMTAx0Q6,:}50U";
 var ANIWAVE_MEGA_IV = "W0;27ToaUpl_P%'c";
@@ -406,7 +406,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
   try {
     var context = Object.assign({}, koContext(), extraArgs || {});
     var configured = context.providerMappings && context.providerMappings[ANIWAVE_ID] || {};
-    var mirrors = configured.mirrors || (configured.baseUrl ? [configured.baseUrl] : (context.baseUrl ? [context.baseUrl] : []));
+    var mirrors = configured.mirrors || (configured.baseUrl ? [configured.baseUrl] : (context.baseUrl ? [context.baseUrl] : ANIWAVE_MIRRORS));
     if (!Array.isArray(mirrors) || !mirrors.length) {
       console.log("[AniWave] no configured mirror; the original AniWave service is discontinued and replacement domains are not assumed");
       return [];
