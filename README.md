@@ -53,8 +53,8 @@ The anime catalogue contains 27 provider entries, and all 27 are enabled in the 
 | Provider | Implemented in QuickJS | Known host/runtime boundary |
 |---|---|---|
 | AllAnime | AniList GraphQL resolution, all Kotlin XOR source modes, AES-GCM episode decoding, and `/apivtwo/clock.json` MP4, HLS, adaptive iframe HLS/DASH and DASH audio/video rendition parsing; mapped GogoStream, Dood, OK.ru, Mp4Upload, Streamlare and StreamWish extraction | Requires QuickJS WebCrypto. Filemoon is intentionally unsupported because the available route requires an automated challenge/PoW flow; native browser-only routes remain outside the plugin runtime |
-| Anikage | AniList title mapping, browse/detail/episode/server/source requests, Koto/Rai routes, proxy token resolution, HLS variants and subtitles | Hosts requiring the original Android loopback HLS relay are omitted |
-| Anikoto | Kotlin-compatible VRF episode-list signing, mirror/title matching, server and mapper fallback, MegaPlay AES-CBC source decryption, 90-second HMAC-SHA256 CDN token generation, ASS-first subtitle selection and intro/outro metadata | Browser verification/challenge-dependent routes remain unsupported; real endpoint and device playback verification are still outstanding |
+| Anikage | Exact AniList-ID mapping, Kotlin-compatible 3/sec request pacing, providerId-based server/source lookup, Koto/Rai routes, proxy token resolution and native-relayed HLS | Neko's fake-PNG MPEG-TS segments use RAW's bounded native IEND/CRC stripping and TS sync alignment; special CDN and live device parity remain under test |
+| Anikoto | Kotlin-compatible VRF episode-list signing, mirror/title matching, server/mapper fallback, corrected MegaPlay source lookup, AES-CBC decryption with live key/IV refresh, 90-second HMAC-SHA256 CDN token, ASS-first subtitles and intro/outro metadata | HLS/subtitles route through RAW's identity-bound native media proxy; unknown hosters can use the RAW native WebView resolver; inherited AnikotoTheme and real-device parity remain under test |
 | AnimeSuge | Kotlin-compatible RC4 → Base64URL → cyclic byte-shift → Base64URL → ROT13 VRF, exact-title search, `data-ids` episode lookup, server API lookup and direct HLS/MegaPlay paths | Shared AnikotoTheme extractor coverage, native playlist/key proxy, full metadata behavior and Android/MPV playback remain incomplete |
 | Senshi | Kotlin AniList/title mapping, exact episode/embed lookup and sub/dub source selection; RAW-native `__oct.open()` resolver, `EM3U8v1:` AES-256-GCM playlist decoding and nested HLS/segment relay | Requires real Android/MPV playback verification and live endpoint validation |
 | Re:ANIME | Kotlin AniList ID check, exact episode/server mapping, JSON5 embed parsing and enc-dec token/stream flow; RAW native FlixProxy-compatible manifest wrapper, token inheritance, PNG/WebP prefix stripping and repeating XOR | Android/MPV playback, live endpoint validation and original preferences/skip-time metadata remain to be verified |
@@ -77,6 +77,21 @@ The anime catalogue contains 27 provider entries, and all 27 are enabled in the 
 | Animostream | AniList title matching, Blogger animeData season/server parsing, direct HLS/MP4, and shared Abyss, Dood, StreamTape, VidMoly, EmbedSeek and StreamWish extraction | UniversalExtractor and native playlist-proxy branches remain RAW host work; Filemoon challenge/PoW flow is intentionally unsupported |
 
 The original Kotlin source files under `anime/providers/` remain unchanged. The JavaScript files are separate runtime ports, not a claim that every Android-only capability can be reproduced inside QuickJS.
+
+
+## RAW-native anime media proxy
+
+The Android host exposes a provider-scoped QuickJS facade:
+
+```js
+RAW_HOST.createAnimeMediaProxy({
+  url: "https://provider.example/path/master.m3u8",
+  headers: { Referer: "https://provider.example/" },
+  options: { rewriteManifests: true }
+});
+```
+
+The native host binds every returned loopback session to the current plugin ID, exact AniList ID, and episode number. It rewrites HLS playlist, child-playlist, key, subtitle, and segment references while retaining the approved upstream headers. For Anikage Neko only, `options.stripMode = "anikage-png"` enables the Kotlin-compatible fake-PNG/IEND/CRC removal and 188-byte transport-stream sync alignment. The QuickJS facade does not expose cookies or generic arbitrary local-file access. This bridge is native Android code in RAW; provider JS must fail closed when the required capability is unavailable.
 
 ## Shared anime extractor coverage
 

@@ -103,35 +103,101 @@ function koMapperDisplayName(key) {
   if (normalized === "animepahe") return "Kiwi-Stream";
   return String(key || "");
 }
+function koIsOwnedMediaProxy(url) {
+  return /^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(String(url || ""));
+}
 function koCandidate(url, title, quality, type, lang, headers, subtitles) {
-  if (!url || !/^https:\/\//i.test(url)) return null;
+  if (!url || (!/^https:\/\//i.test(url) && !koIsOwnedMediaProxy(url))) return null;
   return { name: "Anikoto | " + title, title: title, url: url, quality: quality || "Auto", type: type || "m3u8", provider: ANIKOTO_ID, language: lang || undefined, headers: headers || ANIKOTO_HEADERS, subtitles: subtitles || [] };
+}
+function koNativeMediaProxy(url, headers, options) {
+  var host = typeof globalThis !== "undefined" ? globalThis.RAW_HOST : null;
+  if (!host || typeof host.createAnimeMediaProxy !== "function") {
+    throw new Error("RAW native Anikoto media-proxy capability is unavailable");
+  }
+  var localUrl = String(host.createAnimeMediaProxy({
+    url: String(url || ""),
+    headers: headers || ANIKOTO_HEADERS,
+    options: options || {}
+  }) || "");
+  if (!koIsOwnedMediaProxy(localUrl)) throw new Error("RAW native media proxy returned an invalid session URL");
+  return localUrl;
+}
+function koProxySubtitleTracks(tracks, headers) {
+  return (tracks || []).filter(function (track) {
+    return track && /^https:\/\//i.test(String(track.url || ""));
+  }).map(function (track) {
+    try {
+      var originalSubtitle = String(track.url || "");
+      var format = /\.ass(?:$|[?#])/i.test(originalSubtitle) ? "ass" : "vtt";
+      return { url: koNativeMediaProxy(originalSubtitle, headers, {}), lang: track.lang || "Subtitle", format: format };
+    } catch (error) {
+      console.log("[Anikoto] subtitle proxy skipped: " + String(error && error.message || error));
+      return null;
+    }
+  }).filter(Boolean);
 }
 function koQuality(h) { var n = Number(h || 0); if (n >= 2160) return "2160p"; if (n >= 1440) return "1440p"; if (n >= 1080) return "1080p"; if (n >= 720) return "720p"; if (n >= 480) return "480p"; if (n >= 360) return "360p"; if (n >= 240) return "240p"; if (n >= 144) return "144p"; return "Auto"; }
 function koB64Bytes(value) { var encoded = String(value || "").replace(/-/g, "+").replace(/_/g, "/"); while (encoded.length % 4) encoded += "="; var raw = atob(encoded); var bytes = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i); return bytes; }
-async function koDecryptMega(enc) {
+async function koDecryptMegaOnce(enc) {
   if (!enc || typeof crypto === "undefined" || !crypto.subtle || typeof TextEncoder === "undefined") return "";
   try {
-    var keyBytes = new Uint8Array(32); keyBytes.set(new TextEncoder().encode(ANIKOTO_MEGA_KEY));
+    var keyBytes = new Uint8Array(32);
+    keyBytes.set(new TextEncoder().encode(ANIKOTO_MEGA_KEY));
     var key = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-CBC" }, false, ["decrypt"]);
     var plain = await crypto.subtle.decrypt({ name: "AES-CBC", iv: new TextEncoder().encode(ANIKOTO_MEGA_IV) }, key, koB64Bytes(enc));
-    var parsed = JSON.parse(new TextDecoder().decode(plain)); return parsed && parsed.file || "";
+    var parsed = JSON.parse(new TextDecoder().decode(plain));
+    return parsed && parsed.file || "";
   } catch (_) { return ""; }
 }
-async function koHls(url, title, lang, headers, subtitles) {
-  var body = await (await koFetch(url, { headers: headers }, 10000)).text();
-  if (body.indexOf("#EXTM3U") < 0) return [];
-  if (body.indexOf("#EXT-X-MEDIA:TYPE=AUDIO") >= 0) { var master = koCandidate(url, title, "Auto", "m3u8", lang, headers, subtitles); return master ? [master] : []; }
-  var lines = body.split(/\r?\n/), out = [];
-  for (var i = 0; i < lines.length; i++) {
-    if (lines[i].indexOf("#EXT-X-STREAM-INF:") !== 0) continue;
-    var h = (lines[i].match(/RESOLUTION=\d+x(\d+)/i) || [,""])[1], next = "";
-    for (var j = i + 1; j < lines.length; j++) { var line = lines[j].trim(); if (line && line.charAt(0) !== "#") { next = line; break; } }
-    if (!next) continue;
-    var c = koCandidate(koAbs(url, next), title, koQuality(h), "m3u8", lang, headers, subtitles); if (c) out.push(c);
+async function koRefreshMegaKeyMaterial(embedOrigin) {
+  try {
+    var scriptUrl = String(embedOrigin || "https://megaplay.buzz").replace(/\/+$/, "") + "/lib/newclient.min.js";
+    var html = await (await koFetch(scriptUrl, {
+      headers: Object.assign({}, ANIKOTO_HEADERS, { "Referer": String(embedOrigin || "https://megaplay.buzz") + "/" })
+    }, 10000)).text();
+    var keyMatch = html.match(/\[\s*["']trustAesKey["']\s*,\s*["']TRUST_AES_KEY["']\s*\]\s*,\s*(?:"([^"]*)"|'([^']*)')/);
+    var ivMatch = html.match(/\[\s*["']trustAesIv["']\s*,\s*["']TRUST_AES_IV["']\s*\]\s*,\s*(?:"([^"]*)"|'([^']*)')/);
+    var keyLiteral = keyMatch && (keyMatch[1] || keyMatch[2] || "");
+    var ivLiteral = ivMatch && (ivMatch[1] || ivMatch[2] || "");
+    if (keyLiteral) ANIKOTO_MEGA_KEY = keyLiteral;
+    if (ivLiteral && new TextEncoder().encode(ivLiteral).length === 16) ANIKOTO_MEGA_IV = ivLiteral;
+    return !!(keyLiteral || ivLiteral);
+  } catch (error) {
+    console.log("[Anikoto] MegaPlay key refresh failed: " + String(error && error.message || error));
+    return false;
   }
-  if (!out.length) { var plain = koCandidate(url, title, "Auto", "m3u8", lang, headers, subtitles); if (plain) out.push(plain); }
-  return out;
+}
+async function koDecryptMega(enc, embedOrigin) {
+  var file = await koDecryptMegaOnce(enc);
+  if (file) return file;
+  // MegaPlay rotates these literals; mirror the native extractor's one refresh/retry.
+  if (await koRefreshMegaKeyMaterial(embedOrigin)) return await koDecryptMegaOnce(enc);
+  return "";
+}
+async function koHls(url, title, lang, headers, subtitles) {
+  if (!/^https:\/\//i.test(String(url || ""))) return [];
+  try {
+    // Preserve the Kotlin extractor's HLS validation before creating a local session.
+    var manifestBody = await (await koFetch(url, { headers: headers || ANIKOTO_HEADERS }, 10000)).text();
+    if (manifestBody.replace(/^\uFEFF/, "").trimStart().indexOf("#EXTM3U") !== 0) {
+      console.log("[Anikoto] source URL did not return an HLS playlist");
+      return [];
+    }
+    // The Kotlin source routes HLS through PlaylistUtils/M3U8 integration. RAW's
+    // native session proxy rewrites master/media playlists, key and subtitle URI
+    // references and carries the provider's required upstream headers to MPV.
+    var localUrl = koNativeMediaProxy(url, headers || ANIKOTO_HEADERS, {
+      rewriteManifests: true,
+      sessionTtlMillis: 7200000
+    });
+    var localSubtitles = koProxySubtitleTracks(subtitles || [], headers || ANIKOTO_HEADERS);
+    var candidate = koCandidate(localUrl, title, "Auto", "m3u8", lang, {}, localSubtitles);
+    return candidate ? [candidate] : [];
+  } catch (error) {
+    console.log("[Anikoto] native HLS proxy failed: " + String(error && error.message || error));
+    return [];
+  }
 }
 function koBase64UrlNoPad(bytes) {
   return koBase64Url(bytes).replace(/=+$/g, "");
@@ -182,12 +248,14 @@ async function koMegaPlay(embedUrl, label, lang, siteBase) {
     "Referer": base + "/"
   });
   var html = await (await koFetch(embedUrl, { headers: pageHeaders }, 10000)).text();
-  var id = (html.match(/data-id=["']([^"']+)["']/i) || html.match(/File\s+(\d+)/i) || [, ""])[1];
+  var id = (html.match(/data-id=["']([^"']+)["']/i) || html.match(/<title>\s*File\s+(\d+)/i) || [, ""])[1];
   if (!id) return [];
   var embed = new URL(embedUrl);
   var getSources = new URL(embed.origin + "/stream/getSources");
-  getSources.searchParams.set("id", id);
-  getSources.searchParams.set("st", "other");
+  // Match the native hoster contract used elsewhere in the Kotlin sources:
+  // duplicated id parameters, without the unsupported st=other override.
+  getSources.searchParams.append("id", id);
+  getSources.searchParams.append("id", id);
   var sParam = embed.searchParams.get("s");
   if (sParam) getSources.searchParams.set("s", sParam);
   var apiHeaders = Object.assign({}, ANIKOTO_HEADERS, {
@@ -199,7 +267,7 @@ async function koMegaPlay(embedUrl, label, lang, siteBase) {
   var sourceFile = koMegaSourceFile(data);
   var wasDecrypted = false;
   if (data && data.enc) {
-    var decrypted = await koDecryptMega(data.enc);
+    var decrypted = await koDecryptMega(data.enc, embed.origin);
     if (decrypted) {
       sourceFile = decrypted;
       wasDecrypted = true;
@@ -246,9 +314,55 @@ async function koMegaPlay(embedUrl, label, lang, siteBase) {
     return video;
   });
 }
-async function koResolveEmbed(embed, label, lang, siteBase) {
+async function koNativeResolveEmbed(embed, label, lang, anilistId, episodeNumber, pageUrl, referer) {
+  var host = typeof globalThis !== "undefined" ? globalThis.RAW_HOST : null;
+  if (!host || typeof host.resolveAnimeEmbed !== "function") {
+    console.log("[Anikoto] hoster requires RAW native WebView extractor capability");
+    return [];
+  }
+  try {
+    var result = await host.resolveAnimeEmbed({
+      capability: "raw.anime.webview-stream",
+      version: 1,
+      provider: ANIKOTO_ID,
+      anilistId: String(anilistId),
+      episodeNumber: Number(episodeNumber),
+      embedUrl: String(embed),
+      pageUrl: String(pageUrl || referer),
+      headers: { "User-Agent": ANIKOTO_HEADERS["User-Agent"], "Referer": referer },
+      timeoutMs: 15000
+    });
+    if (!result || result.status !== "resolved" ||
+        String(result.anilistId) !== String(anilistId) ||
+        Number(result.episodeNumber) !== Number(episodeNumber) ||
+        !Array.isArray(result.streams)) return [];
+    var subtitles = (Array.isArray(result.subtitles) ? result.subtitles : []).filter(function (track) {
+      return track && koIsOwnedMediaProxy(track.url);
+    }).map(function (track) {
+      return { url: String(track.url), lang: track.lang || "Subtitle", format: track.format || track.type || "vtt" };
+    });
+    return result.streams.map(function (stream) {
+      var protocol = String(stream && stream.protocol || "").toLowerCase();
+      var type = protocol === "hls" ? "m3u8" : protocol === "dash" ? "mpd" : protocol === "mp4" ? "mp4" : "";
+      var url = String(stream && stream.url || "");
+      if (!type || !koIsOwnedMediaProxy(url)) return null;
+      var title = String(label || "Anikoto " + lang);
+      var candidate = koCandidate(url, title, "Auto", type, lang, {}, subtitles);
+      if (!candidate) return null;
+      candidate.anilistId = String(anilistId);
+      candidate.episodeNumber = Number(episodeNumber);
+      return candidate;
+    }).filter(Boolean);
+  } catch (error) {
+    console.log("[Anikoto] native WebView hoster extraction failed: " + String(error && error.message || error));
+    return [];
+  }
+}
+
+async function koResolveEmbed(embed, label, lang, siteBase, anilistId, episodeNumber, pageUrl) {
   if (!embed || !/^https:\/\//i.test(embed)) return [];
   var referer = String(siteBase || ANIKOTO_MIRRORS[0]).replace(/\/+$/, "") + "/";
+  var sourcePage = String(pageUrl || referer);
   if (/\.m3u8(?:$|[?#])/i.test(embed)) return await koHls(embed, label, lang, { Referer: referer }, []);
   if (/\.(?:mp4|mpd)(?:$|[?#])/i.test(embed)) {
     var ext = (embed.match(/\.(mp4|mpd)/i) || [, "mp4"])[1].toLowerCase();
@@ -269,8 +383,14 @@ async function koResolveEmbed(embed, label, lang, siteBase) {
       if (ext2 === "m3u8") out = out.concat(await koHls(links[i], label, lang, { Referer: referer }, []));
       else { var candidate = koCandidate(links[i], label, "Auto", ext2, lang, { Referer: referer }, []); if (candidate) out.push(candidate); }
     }
-    return out;
-  } catch (_) { return []; }
+    if (out.length) return out;
+  } catch (error) {
+    console.log("[Anikoto] public embed inspection deferred to native host: " + String(error && error.message || error));
+  }
+  // The inherited Kotlin AnikotoTheme hoster chain may require browser execution.
+  // RAW's native resolver captures observed media requests and returns identity-bound
+  // local sessions; it never automates login, CAPTCHA or verification challenges.
+  return await koNativeResolveEmbed(embed, label, lang, anilistId, episodeNumber, sourcePage, referer);
 }
 async function koTrySearch(base, title) {
   var url = base + "/filter?keyword=" + encodeURIComponent(title) + "&page=1";
@@ -355,7 +475,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
           embed = sr && sr.result && sr.result.url || "";
         }
         if (!embed) return [];
-        return await koResolveEmbed(embed, "Episode " + ep + " - " + server.name, server.type, baseUsed);
+        return await koResolveEmbed(embed, "Episode " + ep + " - " + server.name, server.type, baseUsed, id, ep, animeUrl);
       } catch (error) {
         console.log("[Anikoto] server failed: " + String(error && error.message || error));
         return [];
@@ -383,7 +503,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     var final = [], seen = {};
     for (var k = 0; k < out.length; k++) {
       var item = out[k];
-      if (item && item._embed) { var more = await koResolveEmbed(item._embed, item._label, item._lang, baseUsed); for (var z = 0; z < more.length; z++) out.push(more[z]); continue; }
+      if (item && item._embed) { var more = await koResolveEmbed(item._embed, item._label, item._lang, baseUsed, id, ep, animeUrl); for (var z = 0; z < more.length; z++) out.push(more[z]); continue; }
       if (!item || !item.url || seen[item.url]) continue;
       seen[item.url] = true; final.push(item);
     }

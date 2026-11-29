@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.3.8",
+  "version": "1.3.9",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -340,8 +340,8 @@
     {
       "id": "anikage",
       "name": "Anikage",
-      "description": "AniList-mapped Anikage API provider with episode/server/source requests, Koto/Rai server discovery, public stream-proxy token resolution, HLS variant parsing and subtitle tracks.",
-      "version": "1.0.3",
+      "description": "AniList-mapped Anikage API provider with exact AniList-ID mapping, Kotlin-compatible 3/sec request pacing, providerId-based source lookups, proxy token resolution and native-relayed HLS. Neko uses RAW's native fake-PNG MPEG-TS segment transform; browser-only routes use the native WebView resolver.",
+      "version": "1.0.4",
       "author": "Unfiltered Raw",
       "supportedTypes": [
         "anime"
@@ -361,8 +361,8 @@
     {
       "id": "anikoto",
       "name": "Anikoto",
-      "description": "AniList-mapped Anikoto multisource provider with the shared AnikotoTheme simple-hash RC4/Base64 episode VRF, plain filter search, mirror matching, server/mapper fallback, MegaPlay AES-CBC source parsing, 90-second HMAC-SHA256 CDN tokens, ASS-first subtitles and intro/outro metadata.",
-      "version": "1.0.4",
+      "description": "AniList-mapped Anikoto multisource provider with shared AnikotoTheme simple-hash RC4/Base64 episode VRF, plain filter search, mirror matching, server/mapper fallback, corrected MegaPlay source lookup, AES-CBC/HMAC-SHA256 CDN tokens with live key refresh, ASS-first subtitles, intro/outro metadata and RAW-native WebView/HLS playback.",
+      "version": "1.0.5",
       "author": "Unfiltered Raw",
       "supportedTypes": [
         "anime"

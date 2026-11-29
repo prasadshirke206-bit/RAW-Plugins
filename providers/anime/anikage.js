@@ -11,8 +11,21 @@ var ANIKAGE_PROXY = "https://og.bakayaro.live";
 var ANIKAGE_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
   "Accept": "application/json, text/plain, */*",
+  "Origin": ANIKAGE_SITE,
   "Referer": ANIKAGE_SITE + "/"
 };
+// Kotlin Anikage uses rateLimit(3). Schedule request starts at no more than 3/sec.
+var AK_REQUEST_QUEUE = Promise.resolve();
+var AK_LAST_REQUEST_START = 0;
+function akScheduleRequest() {
+  var scheduled = AK_REQUEST_QUEUE.then(async function () {
+    var wait = 334 - (Date.now() - AK_LAST_REQUEST_START);
+    if (wait > 0) await new Promise(function (resolve) { setTimeout(resolve, wait); });
+    AK_LAST_REQUEST_START = Date.now();
+  });
+  AK_REQUEST_QUEUE = scheduled.catch(function () {});
+  return scheduled;
+}
 
 
 async function rawResolveUniversalEmbed(provider, embedUrl, label, language, anilistId, episodeNumber, pageUrl, headers, fallbackSubtitles) {
@@ -61,7 +74,7 @@ function akTimeout(p, ms) {
   return Promise.race([p, new Promise(function (_, reject) { timer = setTimeout(function () { reject(new Error("Anikage timeout")); }, ms || 10000); })])
     .then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); throw e; });
 }
-async function akFetch(url, options, timeout) { var res = await akTimeout(fetch(url, options || {}), timeout || 10000); if (!res || !res.ok) throw new Error("Anikage HTTP " + (res ? res.status : "network")); return res; }
+async function akFetch(url, options, timeout) { await akScheduleRequest(); var res = await akTimeout(fetch(url, options || {}), timeout || 10000); if (!res || !res.ok) throw new Error("Anikage HTTP " + (res ? res.status : "network")); return res; }
 async function akJson(url, options, timeout) { return await (await akFetch(url, options, timeout)).json(); }
 function akNorm(s) { var x = String(s || "").toLowerCase(); if (x.normalize) x = x.normalize("NFKC"); return x.replace(/[^a-z0-9]+/g, " ").trim(); }
 async function akMeta(id, context) {
@@ -73,6 +86,12 @@ async function akMeta(id, context) {
   return { id: String(m.id), idMal: m.idMal || 0, titles: [m.title && m.title.english, m.title && m.title.romaji, m.title && m.title.native, m.title && m.title.userPreferred].concat(m.synonyms || []).filter(Boolean) };
 }
 function akMatch(items, meta) {
+  // The API exposes an AniList ID on browse records; prefer that stable mapping over title aliases.
+  var direct = (items || []).filter(function (item) {
+    return item && String(item.anilistId || item.aniListId || "") === String(meta.id);
+  });
+  if (direct.length === 1) return direct[0];
+  if (direct.length > 1) return null;
   var aliases = {}; (meta.titles || []).forEach(function (t) { aliases[akNorm(t)] = true; });
   var matches = (items || []).filter(function (item) { var t = item && item.title || {}; return [t.english, t.romaji, t.native, t.userPreferred].some(function (x) { return !!aliases[akNorm(x)]; }); });
   return matches.length === 1 ? matches[0] : null;
@@ -81,6 +100,7 @@ function akCandidate(url, name, quality, type, lang, subtitles, headers) {
   if (!url || !/^https:\/\//i.test(url)) return null;
   return { name: "Anikage | " + name, title: name, url: url, quality: quality || "Auto", type: type || "m3u8", provider: ANIKAGE_ID, language: lang || undefined, headers: headers || ANIKAGE_HEADERS, subtitles: subtitles || [] };
 }
+function akServerProviderId(server) { return String(server && (server.providerId || server.id) || ""); }
 function akServerSubTypes(server) {
   var values = server && Array.isArray(server.subTypes) ? server.subTypes : [];
   return values.length ? values.map(function (value) { return String(value).toLowerCase(); }) : ["sub", "dub"];
@@ -115,20 +135,56 @@ function akResolveProxy(value, isM3u8, proxyBase) {
   if (/^(stream|m3u8|hls)\//i.test(v)) return base + "/" + v;
   return base + "/" + (isM3u8 ? "m3u8/" : "stream/") + v.replace(/^\/+/, "");
 }
-async function akHls(url, label, lang, subtitles, headers) {
-  var body = await (await akFetch(url, { headers: headers }, 10000)).text();
-  if (body.indexOf("#EXTM3U") < 0) return [];
-  if (body.indexOf("#EXT-X-MEDIA:TYPE=AUDIO") >= 0) { var master = akCandidate(url, label, "Auto", "m3u8", lang, subtitles, headers); return master ? [master] : []; }
-  var lines = body.split(/\r?\n/), out = [];
-  for (var i = 0; i < lines.length; i++) {
-    if (lines[i].indexOf("#EXT-X-STREAM-INF:") !== 0) continue;
-    var h = (lines[i].match(/RESOLUTION=\d+x(\d+)/i) || [,""])[1], uri = "";
-    for (var j = i + 1; j < lines.length; j++) { var line = lines[j].trim(); if (line && line.charAt(0) !== "#") { uri = line; break; } }
-    if (!uri) continue;
-    var c = akCandidate(akAbs(url, uri), label, akQuality(h), "m3u8", lang, subtitles, headers); if (c) out.push(c);
+async function akNativeHls(url, label, lang, subtitles, headers, stripMode) {
+  var host = typeof globalThis !== "undefined" ? globalThis.RAW_HOST : null;
+  if (!host || typeof host.createAnimeMediaProxy !== "function") {
+    console.log("[Anikage] HLS requires RAW native identity-bound media-proxy capability");
+    return [];
   }
-  if (!out.length) { var c0 = akCandidate(url, label, "Auto", "m3u8", lang, subtitles, headers); if (c0) out.push(c0); }
-  return out;
+  try {
+    // Validate the provider's observed response before it is offered to MPV.
+    var manifestBody = await (await akFetch(url, { headers: headers || ANIKAGE_HEADERS }, 10000)).text();
+    if (manifestBody.replace(/^\uFEFF/, "").trimStart().indexOf("#EXTM3U") !== 0) {
+      console.log("[Anikage] source URL did not return an HLS playlist");
+      return [];
+    }
+    var options = { rewriteManifests: true };
+    if (stripMode) options.stripMode = stripMode;
+    var localUrl = String(host.createAnimeMediaProxy({
+      url: url,
+      headers: headers || ANIKAGE_HEADERS,
+      options: options
+    }) || "");
+    if (!/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(localUrl)) return [];
+    var nativeSubtitles = (subtitles || []).map(function (track) {
+      if (!track || !/^https:\/\//i.test(String(track.url || ""))) return null;
+      try {
+        var subtitleUrl = String(host.createAnimeMediaProxy({
+          url: track.url,
+          headers: headers || ANIKAGE_HEADERS,
+          options: {}
+        }) || "");
+        if (!/^http:\/\/127\.0\.0\.1:\d+\/raw-anime\/[a-f0-9]{32}\?u=/i.test(subtitleUrl)) return null;
+        var originalSubtitle = String(track.url || "");
+        var subtitleFormat = /\.ass(?:$|[?#])/i.test(originalSubtitle) ? "ass" : "vtt";
+        return { url: subtitleUrl, lang: track.lang || "Subtitle", format: subtitleFormat };
+      } catch (_) { return null; }
+    }).filter(Boolean);
+    var title = String(label || "Anikage stream");
+    return [{ name: title, title: title, url: localUrl, quality: "Auto", type: "m3u8", provider: ANIKAGE_ID,
+      language: lang || undefined, headers: {}, subtitles: nativeSubtitles }];
+  } catch (error) {
+    console.log("[Anikage] native HLS proxy failed: " + String(error && error.message || error));
+    return [];
+  }
+}
+
+async function akNativeNekoHls(url, label, lang, subtitles, headers) {
+  return await akNativeHls(url, label, lang, subtitles, headers, "anikage-png");
+}
+
+async function akHls(url, label, lang, subtitles, headers) {
+  return await akNativeHls(url, label, lang, subtitles, headers, null);
 }
 
 async function akMegaPlayVideos(label, embedUrl, lang) {
@@ -137,13 +193,16 @@ async function akMegaPlayVideos(label, embedUrl, lang) {
     var page = await (await akFetch(embedUrl, {
       headers: Object.assign({}, ANIKAGE_HEADERS, { "Referer": ANIKAGE_SITE + "/" })
     }, 10000)).text();
-    var match = page.match(/data-id=["']?(\d+)/i);
+    var match = page.match(/data-id=["']?(\d+)/i) || page.match(/<title>\s*File\s+(\d+)/i);
     if (!match) return [];
     var requestHeaders = Object.assign({}, ANIKAGE_HEADERS, {
       "Referer": embedUrl,
       "X-Requested-With": "XMLHttpRequest"
     });
-    var data = await akJson(embedHost + "/stream/getSources?id=" + encodeURIComponent(match[1]), {
+    var sourcesUrl = new URL(embedHost + "/stream/getSources");
+    sourcesUrl.searchParams.append("id", match[1]);
+    sourcesUrl.searchParams.append("id", match[1]);
+    var data = await akJson(sourcesUrl.toString(), {
       headers: requestHeaders
     }, 10000);
     var master = data && data.sources && data.sources.file;
@@ -213,18 +272,18 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     if (!slug) {
       // Search AniList title aliases concurrently; serial alias requests caused
       // avoidable 20-30s waits when one spelling or edge was slow.
-      var searchResults = await Promise.all(meta.titles.slice(0, 4).map(async function (title) {
+      // Try canonical AniList aliases serially. The Kotlin client rate-limits to 3 requests/sec,
+      // and parallel alias searches were producing HTTP 429 responses on device.
+      for (var ti = 0; ti < Math.min(meta.titles.length, 4) && !slug; ti++) {
+        var title = meta.titles[ti];
         try {
           var page = await akJson(ANIKAGE_API + "/anime/browse?q=" + encodeURIComponent(title) + "&sort=popularity&page=1&limit=25&adult=false", { headers: ANIKAGE_HEADERS }, 6500);
           var item = akMatch(page && page.data || [], meta);
-          return item && item.slug ? String(item.slug) : "";
+          if (item && item.slug) slug = String(item.slug);
         } catch (error) {
-          console.log("[Anikage] title search failed: " + String(error && error.message || error));
-          return "";
+          console.log("[Anikage] title search failed for alias " + ti + ": " + String(error && error.message || error));
         }
-      }));
-      var uniqueSlugs = searchResults.filter(Boolean).filter(function (value, index, all) { return all.indexOf(value) === index; });
-      if (uniqueSlugs.length === 1) slug = uniqueSlugs[0];
+      }
     }
     if (!slug) { console.log("[Anikage] no unique exact AniList title mapping for " + id); return []; }
     var episodes = await akJson(ANIKAGE_API + "/anime/" + encodeURIComponent(slug) + "/episodes", { headers: ANIKAGE_HEADERS }, 8000);
@@ -247,7 +306,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     var sourceTasks = [];
     for (var si = 0; si < servers.length; si++) {
       var server = servers[si];
-      if (!server || !server.id) continue;
+      if (!server || !akServerProviderId(server)) continue;
       var typesForServer = akServerSubTypes(server);
       for (var li = 0; li < types.length; li++) {
         var lang = types[li];
@@ -255,8 +314,7 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
         sourceTasks.push((async function (selectedServer, selectedLang) {
           try {
             var sourceUrl = ANIKAGE_API + "/anime/" + encodeURIComponent(slug) + "/episodes/" + encodeURIComponent(epNum) +
-              "/sources?provider=" + encodeURIComponent(selectedServer.id) + "&lang=" + encodeURIComponent(selectedLang) +
-              "&server=" + encodeURIComponent(selectedServer.id);
+              "/sources?provider=" + encodeURIComponent(akServerProviderId(selectedServer)) + "&lang=" + encodeURIComponent(selectedLang);
             var data = await akJson(sourceUrl, { headers: ANIKAGE_HEADERS }, 7000);
             var labels = {};
             (data.embeds || []).forEach(function (item) {
@@ -281,22 +339,19 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
               if (!src) return;
               var rawUrl = String(src.url || "").trim();
               var embedUrl = String(src.embedUrl || "").trim();
-              var isM3u8 = src.isM3U8 !== false;
+              var isM3u8 = src.isM3U8 === true;
               var full = rawUrl ? akResolveProxy(rawUrl, isM3u8, proxyBase) : "";
-              var host = (full.match(/^https?:\/\/([^/]+)/i) || [,""])[1].toLowerCase();
-              if (["vivibebe.site", "echovideo.to", "krussdomi.com"].some(function (h) {
-                return host === h || host.endsWith("." + h);
-              })) {
-                console.log("[Anikage] source requires native local HLS relay: " + host);
-                return;
-              }
+              // HLS URLs from special CDN hosts are no longer discarded here: RAW's
+              // provider-bound native media relay now handles their manifest/segment requests.
               var displayLabel = embedUrl && labels[embedUrl] || src.server || src.quality || "Auto";
-              var label = String(selectedServer.id).replace(/^./, function (c) { return c.toUpperCase(); }) +
+              var providerId = akServerProviderId(selectedServer);
+              var label = providerId.replace(/^./, function (c) { return c.toUpperCase(); }) +
                 " - " + selectedLang.toUpperCase() + " - " + displayLabel;
               var streamHeaders = Object.assign({}, ANIKAGE_HEADERS, { "Referer": ANIKAGE_SITE + "/" });
               if (full && /^https:\/\//i.test(full)) {
                 if (isM3u8) {
-                  local.push({ _url: full, _label: label, _lang: selectedLang, _subs: subtitles, _headers: streamHeaders });
+                  local.push({ _url: full, _label: label, _lang: selectedLang, _subs: subtitles, _headers: streamHeaders,
+                    _nativePng: providerId.toLowerCase() === "neko" });
                 } else {
                   var direct = akCandidate(full, label, src.quality || "Auto", "mp4", selectedLang, subtitles, streamHeaders);
                   if (direct) local.push(direct);
@@ -326,7 +381,9 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
       if (entry._embed) return await akResolveEmbed(entry._label, entry._embed, entry._lang, id, ep);
       if (!entry._url) return [entry];
       try {
-        return await akHls(entry._url, entry._label, entry._lang, entry._subs, entry._headers);
+        return entry._nativePng
+          ? await akNativeNekoHls(entry._url, entry._label, entry._lang, entry._subs, entry._headers)
+          : await akHls(entry._url, entry._label, entry._lang, entry._subs, entry._headers);
       } catch (error) {
         console.log("[Anikage] HLS playlist failed: " + String(error && error.message || error));
         return [];

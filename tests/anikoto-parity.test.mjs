@@ -24,12 +24,40 @@ function response(body, options = {}) {
 function loadProvider(fetchImpl) {
   const calls = [];
   const logs = [];
+  const proxyCalls = [];
+  const nativeCalls = [];
+  let proxyId = 0;
   const sandbox = {
     module: { exports: {} },
     console: { log(...args) { logs.push(args.join(" ")); }, warn() {}, error() {} },
     fetch: async (url, init = {}) => {
       calls.push({ url: String(url), init });
       return fetchImpl(String(url), init);
+    },
+    RAW_HOST: {
+      createAnimeMediaProxy(request) {
+        proxyCalls.push(request);
+        proxyId += 1;
+        const id = proxyId.toString(16).padStart(32, "0");
+        return "http://127.0.0.1:8765/raw-anime/" + id + "?u=" + encodeURIComponent(request.url);
+      },
+      async resolveAnimeEmbed(request) {
+        nativeCalls.push(request);
+        return {
+          status: "resolved",
+          anilistId: request.anilistId,
+          episodeNumber: request.episodeNumber,
+          streams: [{
+            url: "http://127.0.0.1:8765/raw-anime/" + "f".repeat(32) + "?u=" + encodeURIComponent("https://cdn.example/episode.m3u8"),
+            protocol: "hls"
+          }],
+          subtitles: [{
+            url: "http://127.0.0.1:8765/raw-anime/" + "e".repeat(32) + "?u=" + encodeURIComponent("https://cdn.example/en.vtt"),
+            lang: "English",
+            format: "vtt"
+          }]
+        };
+      }
     },
     crypto: webcrypto,
     TextEncoder,
@@ -53,13 +81,13 @@ function loadProvider(fetchImpl) {
   };
   const context = vm.createContext(sandbox);
   vm.runInContext(providerSource, context, { filename, timeout: 5000 });
-  return { getStreams: context.module.exports.getStreams, calls, logs, context };
+  return { getStreams: context.module.exports.getStreams, calls, logs, proxyCalls, nativeCalls, context };
 }
 
-async function encryptMegaFile(fileUrl) {
+async function encryptMegaFile(fileUrl, keyText = "i?LMTAx0Q6,:}50U", ivText = "W0;27ToaUpl_P%'c") {
   const keyBytes = new Uint8Array(32);
-  keyBytes.set(new TextEncoder().encode("i?LMTAx0Q6,:}50U"));
-  const iv = new TextEncoder().encode("W0;27ToaUpl_P%'c");
+  keyBytes.set(new TextEncoder().encode(keyText));
+  const iv = new TextEncoder().encode(ivText);
   const key = await webcrypto.subtle.importKey("raw", keyBytes, { name: "AES-CBC" }, false, ["encrypt"]);
   const encrypted = await webcrypto.subtle.encrypt(
     { name: "AES-CBC", iv },
@@ -98,7 +126,7 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   const secondPathKey = "abcdef0123456789abcdef0123456789";
   const masterUrl = "https://cdn.example/" + firstPathKey + "/" + secondPathKey + "/master.m3u8";
   const encrypted = await encryptMegaFile(masterUrl);
-  const { getStreams, calls: providerCalls, logs: providerLogs } = loadProvider(async (url, init) => {
+  const { getStreams, calls: providerCalls, logs: providerLogs, proxyCalls } = loadProvider(async (url, init) => {
     const value = String(url);
     if (value === "https://anikototv.bz/watch/test-anime") {
       return response('<div data-id="site-id-123"></div>', { url: value });
@@ -151,15 +179,20 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   });
 
   assert.equal(candidates.length, 1);
-  assert.equal(candidates[0].url, "https://cdn.example/" + firstPathKey + "/" + secondPathKey + "/1080.m3u8");
-  assert.equal(candidates[0].quality, "1080p");
+  assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\/[0-9a-f]{32}\?u=/);
+  assert.equal(candidates[0].quality, "Auto");
+  assert.equal(proxyCalls.length, 3);
+  assert.equal(proxyCalls[0].url, masterUrl + "?token=" + new URL(proxyCalls[0].url || "https://x").searchParams.get("token"));
+  assert.deepEqual(JSON.parse(JSON.stringify(proxyCalls[0].options)), { rewriteManifests: true, sessionTtlMillis: 7200000 });
+  assert.equal(proxyCalls[1].url, "https://subs.example/english.ass");
+  assert.equal(proxyCalls[2].url, "https://subs.example/french.vtt");
   assert.equal(candidates[0].anilistId, "16498");
   assert.equal(candidates[0].episodeNumber, 1);
   assert.equal(candidates[0].subtitles.length, 2);
-  assert.deepEqual(Array.from(candidates[0].subtitles.map((track) => track.url)), [
-    "https://subs.example/english.ass",
-    "https://subs.example/french.vtt"
-  ]);
+  assert.equal(candidates[0].subtitles.length, 2);
+  assert.ok(candidates[0].subtitles.every((track) => /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//.test(track.url)));
+  assert.equal(candidates[0].subtitles[0].format, "ass");
+  assert.equal(candidates[0].subtitles[1].format, "vtt");
   assert.equal(candidates[0].internalData, "https://subs.example/thumbnails.vtt");
   assert.deepEqual(Array.from(candidates[0].timestamps.map((item) => item.name)), ["Intro", "Outro"]);
 
@@ -172,8 +205,8 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
   const sourcesCall = providerCalls.find((call) => call.url.includes("/stream/getSources?"));
   assert.ok(sourcesCall, JSON.stringify({ calls: providerCalls.map((call) => call.url), logs: providerLogs }, null, 2));
   const sourcesUrl = new URL(sourcesCall.url);
-  assert.equal(sourcesUrl.searchParams.get("id"), "media-id-token");
-  assert.equal(sourcesUrl.searchParams.get("st"), "other");
+  assert.deepEqual(sourcesUrl.searchParams.getAll("id"), ["media-id-token", "media-id-token"]);
+  assert.equal(sourcesUrl.searchParams.get("st"), null);
   assert.equal(sourcesUrl.searchParams.get("s"), "fixture-session");
   assert.equal(sourcesCall.init.headers.Referer, embedUrl);
 
@@ -195,6 +228,69 @@ test("Anikoto matches Kotlin episode VRF, MegaPlay HMAC token, referers and ASS 
     .update(payload, "utf8")
     .digest("base64url");
   assert.equal(signaturePart, expectedSignature);
+});
+
+test("Anikoto refreshes rotated MegaPlay AES key and IV from newclient.min.js and retries once", async () => {
+  const rotatedKey = "rotateAesKey1234";
+  const rotatedIv = "RotateIV12345678";
+  const targetFile = "https://cdn.example/" + "1".repeat(32) + "/" + "2".repeat(32) + "/master.m3u8";
+  const encrypted = await encryptMegaFile(targetFile, rotatedKey, rotatedIv);
+  const script = 'e.pick(["trustAesKey","TRUST_AES_KEY"],"' + rotatedKey + '");' +
+    'e.pick(["trustAesIv","TRUST_AES_IV"],"' + rotatedIv + '");';
+  const { context, calls } = loadProvider(async (url) => {
+    if (url === "https://megaplay.buzz/lib/newclient.min.js") {
+      return response(script, { url });
+    }
+    throw new Error("Unexpected MegaPlay key refresh request: " + url);
+  });
+
+  const resolved = await context.koDecryptMega(encrypted, "https://megaplay.buzz");
+  assert.equal(resolved, targetFile);
+  assert.ok(calls.some((call) => call.url === "https://megaplay.buzz/lib/newclient.min.js"));
+});
+
+test("Anikoto delegates unknown hosters to RAW native WebView with exact AniList episode context", async () => {
+  const animeUrl = "https://anikototv.bz/watch/test-anime";
+  const embedUrl = "https://vidstream.example/embed/episode-1";
+  const { getStreams, calls, nativeCalls } = loadProvider(async (url) => {
+    if (url === animeUrl) return response('<div data-id="site-id-123"></div>', { url });
+    if (url.startsWith("https://anikototv.bz/ajax/episode/list/site-id-123?vrf=")) {
+      return response({ result: '<a data-num="1" data-ids="srv-1"></a>' }, { url });
+    }
+    if (url === "https://anikototv.bz/ajax/server/list?servers=srv-1") {
+      return response({ result: '<div class="type" data-type="Sub"><ul><li data-link-id="srv-1">HD-1</li></ul></div>' }, { url });
+    }
+    if (url === "https://anikototv.bz/ajax/server?get=srv-1") {
+      return response({ result: { url: embedUrl } }, { url });
+    }
+    if (url === embedUrl) {
+      return response("Embed requires browser-side player initialization", { status: 403, url });
+    }
+    throw new Error("Unexpected Anikoto native fallback request: " + url);
+  });
+  const candidates = await getStreams("16498", "anime", 1, 1, {
+    title: "Fixture Anime",
+    titles: ["Fixture Anime"],
+    idMal: 12345,
+    providerMappings: { anikoto: { url: animeUrl } },
+    preferredAudio: "sub"
+  });
+  assert.equal(nativeCalls.length, 1);
+  assert.equal(nativeCalls[0].provider, "anikoto");
+  assert.equal(nativeCalls[0].anilistId, "16498");
+  assert.equal(nativeCalls[0].episodeNumber, 1);
+  assert.equal(nativeCalls[0].embedUrl, embedUrl);
+  assert.equal(nativeCalls[0].pageUrl, animeUrl);
+  assert.equal(nativeCalls[0].capability, "raw.anime.webview-stream");
+  assert.equal(nativeCalls[0].timeoutMs, 15000);
+  assert.equal(candidates.length, 1);
+  assert.match(candidates[0].url, /^http:\/\/127\.0\.0\.1:8765\/raw-anime\//);
+  assert.equal(candidates[0].type, "m3u8");
+  assert.equal(candidates[0].anilistId, "16498");
+  assert.equal(candidates[0].episodeNumber, 1);
+  assert.equal(candidates[0].subtitles.length, 1);
+  assert.equal(candidates[0].subtitles[0].format, "vtt");
+  assert.ok(calls.some((call) => call.url === embedUrl));
 });
 
 test("Anikoto does not append a redundant HMAC token to a source that already has one", async () => {
