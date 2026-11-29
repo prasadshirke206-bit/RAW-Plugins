@@ -103,7 +103,7 @@ function raRowAniListId(row) {
   }
   return "";
 }
-async function raSearch(base, meta, anilistId) {
+async function raSearch(base, meta, anilistId, requestedEpisode, context) {
   var targetId = String(anilistId);
   for (var t = 0; t < Math.min(meta.titles.length, 12); t++) {
     var query = meta.titles[t];
@@ -117,42 +117,66 @@ async function raSearch(base, meta, anilistId) {
       if (!Array.isArray(rows)) break;
       rows.forEach(function (row) {
         if (!row || !row.anime_id) return;
-        var id = String(row.anime_id);
+        var slug = String(row.anime_id);
         var rowAniListId = raRowAniListId(row);
         if (!raExactTitle(row, query) && rowAniListId !== targetId) return;
-        if (seen[id]) return;
-        seen[id] = true;
-        candidates.push({ row: row, slug: id, rowAniListId: rowAniListId });
+        if (seen[slug]) return;
+        seen[slug] = true;
+        candidates.push({ row: row, slug: slug, rowAniListId: rowAniListId });
       });
       if ((Number(data.offset || 0) + Number(data.limit || 0)) >= Number(data.total || 0)) break;
     }
     if (!candidates.length) continue;
 
-    // A title can legitimately resolve to several catalogue records (seasons,
-    // remakes, specials). Resolve each record's own detail metadata and accept
-    // only the one carrying the exact selected AniList ID.
     candidates.sort(function (left, right) {
       return Number(right.rowAniListId === targetId) - Number(left.rowAniListId === targetId);
     });
     var verified = [];
+    var episodeMatches = [];
     for (var c = 0; c < candidates.length; c++) {
       var candidate = candidates[c];
       try {
         var detail = await raJson(base + "/api/v1/anime/" + encodeURIComponent(candidate.slug), {
           headers: raApiHeaders(base, base + "/anime/" + encodeURIComponent(candidate.slug))
         });
-        if (String(detail && detail.anilist_id || "") === targetId) {
-          verified.push({ slug: candidate.slug, detail: detail, row: candidate.row, rowAniListId: candidate.rowAniListId });
-        }
+        if (String(detail && detail.anilist_id || "") !== targetId) continue;
+
+        var episodeResponse = await raJson(base + "/api/v1/anime/" + encodeURIComponent(candidate.slug) + "/episodes?limit=2000", {
+          headers: raApiHeaders(base, base + "/anime/" + encodeURIComponent(candidate.slug))
+        });
+        var selectedEpisode = raSelectEpisode(episodeResponse && episodeResponse.data, requestedEpisode, context);
+        var verifiedCandidate = {
+          slug: candidate.slug,
+          detail: detail,
+          row: candidate.row,
+          rowAniListId: candidate.rowAniListId,
+          episodeResponse: episodeResponse,
+          selectedEpisode: selectedEpisode
+        };
+        verified.push(verifiedCandidate);
+        if (selectedEpisode) episodeMatches.push(verifiedCandidate);
       } catch (error) {
-        console.log("[ReAnime] candidate detail lookup failed for " + candidate.slug + ": " + String(error && error.message || error));
+        console.log("[ReAnime] candidate verification failed for " + candidate.slug + ": " + String(error && error.message || error));
       }
     }
+
+    if (episodeMatches.length === 1) return episodeMatches[0];
+    if (episodeMatches.length > 1) {
+      // Prefer a verified absolute-episode match over a season-local fallback.
+      var absoluteMatches = episodeMatches.filter(function (item) { return item.selectedEpisode.mode === "absolute"; });
+      if (absoluteMatches.length === 1) return absoluteMatches[0];
+      var preferredPool = absoluteMatches.length ? absoluteMatches : episodeMatches;
+      var hinted = preferredPool.filter(function (item) { return item.rowAniListId === targetId; });
+      if (hinted.length === 1) return hinted[0];
+      var poolLabel = absoluteMatches.length ? "absolute episode" : "requested/local episode";
+      throw new Error("ReAnime AniList ID maps to multiple site IDs containing the exact " + poolLabel);
+    }
+
     if (verified.length === 1) return verified[0];
     if (verified.length > 1) {
-      var hinted = verified.filter(function (item) { return item.rowAniListId === targetId; });
-      if (hinted.length === 1) return hinted[0];
-      throw new Error("ReAnime AniList ID maps to multiple verified site IDs");
+      var hintedVerified = verified.filter(function (item) { return item.rowAniListId === targetId; });
+      if (hintedVerified.length === 1) return hintedVerified[0];
+      throw new Error("ReAnime AniList ID maps to multiple verified site IDs; no exact episode matched");
     }
   }
   return null;
@@ -162,22 +186,22 @@ function raSelectEpisode(rows, requestedEpisode, context) {
   var mappingSource = String(context && context.absoluteEpisodeMappingSource || "").trim();
   if (mappingSource && Number.isFinite(absolute) && absolute > 0) {
     var absoluteMatch = raExactEpisode(rows, absolute);
-    if (absoluteMatch) return { row: absoluteMatch, lookupNumber: absolute };
+    if (absoluteMatch) return { row: absoluteMatch, lookupNumber: absolute, mode: "absolute" };
   }
 
   // ReAnime numbers episodes within each catalogue entry. When an explicit
   // cross-season AniList mapping points outside that entry's episode list,
-  // retry against the season-local episode supplied separately by RAW.
+  // retry against the exact season-local episode supplied separately by RAW.
   var local = Number(context && (context.seasonEpisode || context.localEpisode));
   if (Number.isFinite(local) && local > 0) {
     var localMatch = raExactEpisode(rows, local);
-    if (localMatch) return { row: localMatch, lookupNumber: local };
+    if (localMatch) return { row: localMatch, lookupNumber: local, mode: "local" };
   }
 
   var requested = Number(requestedEpisode);
   if (Number.isFinite(requested) && requested > 0) {
     var requestedMatch = raExactEpisode(rows, requested);
-    if (requestedMatch) return { row: requestedMatch, lookupNumber: requested };
+    if (requestedMatch) return { row: requestedMatch, lookupNumber: requested, mode: "requested" };
   }
   return null;
 }
@@ -349,15 +373,12 @@ async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
     var context = raContext(extraArgs);
     var base = raBase(context);
     var meta = await raAniListMeta(id, context);
-    var mapped = await raSearch(base, meta, id);
+    var mapped = await raSearch(base, meta, id, ep, context);
     if (!mapped || !mapped.slug || !mapped.detail) return [];
     var slug = String(mapped.slug);
     var detail = mapped.detail;
-
-    var episodeResponse = await raJson(base + "/api/v1/anime/" + encodeURIComponent(slug) + "/episodes?limit=2000", {
-      headers: raApiHeaders(base, base + "/anime/" + encodeURIComponent(slug))
-    });
-    var selectedEpisode = raSelectEpisode(episodeResponse && episodeResponse.data, ep, context);
+    var episodeResponse = mapped.episodeResponse;
+    var selectedEpisode = mapped.selectedEpisode || raSelectEpisode(episodeResponse && episodeResponse.data, ep, context);
     if (!selectedEpisode) {
       var localEpisode = Number(context.seasonEpisode || context.localEpisode);
       console.log("[ReAnime] exact episode was absent from the site episode list; requested=" + ep + " local=" + (Number.isFinite(localEpisode) ? localEpisode : "n/a"));
