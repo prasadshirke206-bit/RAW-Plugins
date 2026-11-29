@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -75,7 +75,7 @@
         "anime"
       ],
       "filename": "providers/anime/allanime.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -97,7 +97,7 @@
         "anime"
       ],
       "filename": "providers/anime/anichan.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -118,7 +118,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikage.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -139,7 +139,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikoto.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -161,7 +161,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikura.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -183,7 +183,7 @@
         "anime"
       ],
       "filename": "providers/anime/anikuro.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -222,7 +222,7 @@
         "anime"
       ],
       "filename": "providers/anime/anilight.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -243,7 +243,7 @@
         "anime"
       ],
       "filename": "providers/anime/animeheaven.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -263,7 +263,7 @@
         "anime"
       ],
       "filename": "providers/anime/animeonsen.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -296,7 +296,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesaga.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -318,7 +318,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesalt.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -340,7 +340,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesogo.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -355,7 +355,7 @@
         "anime"
       ],
       "filename": "providers/anime/animestream.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -376,7 +376,7 @@
         "anime"
       ],
       "filename": "providers/anime/animesuge.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -391,7 +391,7 @@
         "anime"
       ],
       "filename": "providers/anime/animetoki.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "mp4",
@@ -411,7 +411,7 @@
         "anime"
       ],
       "filename": "providers/anime/animeworldindia.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -437,7 +437,7 @@
         "anime"
       ],
       "filename": "providers/anime/animexin.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -458,7 +458,7 @@
         "anime"
       ],
       "filename": "providers/anime/animostream.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -481,7 +481,7 @@
         "anime"
       ],
       "filename": "providers/anime/animotvslash.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -503,7 +503,7 @@
         "anime"
       ],
       "filename": "providers/anime/anineko.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -526,7 +526,7 @@
         "anime"
       ],
       "filename": "providers/anime/anipm.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -546,7 +546,7 @@
         "anime"
       ],
       "filename": "providers/anime/anisnatch.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
@@ -561,7 +561,7 @@
         "anime"
       ],
       "filename": "providers/anime/anitusk.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -596,7 +596,7 @@
         "anime"
       ],
       "filename": "providers/anime/aniwaves.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -619,7 +619,7 @@
         "anime"
       ],
       "filename": "providers/anime/anizone.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8",
@@ -737,7 +737,7 @@
         "anime"
       ],
       "filename": "providers/anime/fouranimo.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -816,7 +816,7 @@
         "anime"
       ],
       "filename": "providers/anime/miruro.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [
         "m3u8"
@@ -906,7 +906,7 @@
         "anime"
       ],
       "filename": "providers/anime/senshi.js",
-      "enabled": false,
+      "enabled": true,
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
