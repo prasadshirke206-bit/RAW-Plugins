@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.3.9",
+  "version": "1.4.0",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -313,6 +313,24 @@
         "kn",
         "ko",
         "multi"
+      ]
+    },
+    {
+      "id": "animeonsen",
+      "name": "AnimeOnsen",
+      "description": "AniList-to-MAL identity verification, AnimeOnsen OAuth and Meilisearch title lookup, exact episode selection, observed HLS variants and subtitle tracks. Kept disabled pending RAW Android/MPV acceptance testing.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeonsen.js",
+      "enabled": false,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mkv"
       ]
     },
     {
