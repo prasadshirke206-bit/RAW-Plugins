@@ -65,6 +65,11 @@ The branch CI run for commit `5401673698523b5714ce80c342274d3d0f3d51aa` passes `
 | AnimeStream | PORTED_WITH_GAPS | JS follows Kotlin's season pagination, retains main/alternate-audio/hard-sub playlist routes, preserves audio-group masters, and inspects nested HLS playlists. It fails closed when a playlist requires an external encrypted-key URI. Kotlin's local proxy rewrites playlist/segment/key URLs and decrypts keys with a media-ID-derived AES key; that native capability remains unported. |
 | Animostream | PORTED_WITH_GAPS | JS parses Blogger animeData/server arrays and now routes EmbedSeek and StreamWish through the shared QuickJS runtime, alongside Abyss, Dood, StreamTape and VidMoly. UniversalExtractor embed fallback now calls RAW's native WebView bridge; HLS, non-DRM DASH and progressive media are relayed through session-bound loopback URLs. Filemoon remains intentionally unsupported; live MPV playback remains unverified. Filemoon is intentionally not bundled because its available flow requires automated challenge/PoW verification. Real-device playback remains unverified. |
 
+| AnimeGG | PORTED_WITH_GAPS | JS maps AniList titles to the Kotlin catalogue selectors, parses the episode links and iframe \`videoSources\` payload, and emits observed MP4/HLS candidates. Current hoster markup and real-device playback remain unverified. |
+| Animenosub | PORTED_WITH_GAPS | JS reuses the AnimeStream API-compatible AniList/season/episode/locale flow, HLS playlist inspection and shared VidMoly/StreamWish extractors, with RAW native WebView fallback for supported session hosters. Encrypted-key HLS dependencies remain fail-closed; live locale coverage and MPV playback remain unverified. |
+| AnimeParadise | PORTED_WITH_GAPS | JS maps AniList titles through the REST search API, resolves the exact episode UID/origin and streamLink, preserves observed subtitle metadata, and relays the HLS wrapper through RAW's native proxy. Live response schema and subtitle playback remain unverified. |
+| AnimeTake | PORTED_WITH_GAPS | JS maps AniList titles, parses episode links and redirect-script functions, then delegates supported hosters to RAW's identity-bound WebView resolver. The full current redirect function set and real-device playback remain unverified. |
+
 ## Remaining parity gaps
 
 Only AniLab remains implementation-blocked. Its Kotlin source must remain available until a legitimate official host-owned request-signing integration exists. RAW does not impersonate the official app or synthesize its request signature.
@@ -80,7 +85,7 @@ Only AniLab remains implementation-blocked. Its Kotlin source must remain availa
 
 ## Kotlin source inventory
 
-The repository contains **33 anime provider catalogue entries** and **76 Kotlin files** across the two anime source trees (`anime/providers/` and `src/eu/kanade/tachiyomi/animeextension/`). These include DTOs, filters, extractor classes, browser resolvers, and loopback proxy helpers—not just the top-level provider classes.
+The repository contains **37 anime provider catalogue entries** and **76 Kotlin files** across the two anime source trees (`anime/providers/` and `src/eu/kanade/tachiyomi/animeextension/`). These include DTOs, filters, extractor classes, browser resolvers, and loopback proxy helpers—not just the top-level provider classes.
 
 Do not mass-delete every `.kt` file in the repository. The root also contains shared extractor/library Kotlin sources used by the original extension sources. Remove anime Kotlin source only after its corresponding parity gate passes, and do not delete unrelated movie/TV or shared source code as part of an anime-only migration.
 
@@ -136,4 +141,4 @@ Do not enable a provider merely because a shared extractor now exists. Its provi
 
 ## Native WebView integration status
 
-The Android host implementation and QuickJS adapter contract for UniversalExtractor are described in [RAW_APP_ANIME_WEBVIEW_BRIDGE_SPEC.md](RAW_APP_ANIME_WEBVIEW_BRIDGE_SPEC.md). Source implementation is present, but provider live tests and MPV device playback are still required. No provider is promoted to `VERIFIED` based on this source integration alone.
+The Android host implementation and QuickJS adapter contract for UniversalExtractor are described in [RAW_APP_ANIME_WEBVIEW_BRIDGE_SPEC.md](RAW_APP_ANIME_WEBVIEW_BRIDGE_SPEC.md). The RAW media proxy now has provider-scoped AniWave image-wrapper stripping (PNG IEND/CRC plus TS sync alignment) and AniWaves numeric-byte HLS decoding/ENDLIST repair. These native transforms are covered by pure Kotlin tests; Android Gradle/device acceptance is still required. Source implementation is present, but provider live tests and MPV device playback are still required. No provider is promoted to `VERIFIED` based on this source integration alone.
