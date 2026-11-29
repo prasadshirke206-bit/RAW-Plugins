@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.3.9",
+  "version": "1.4.0",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -836,6 +836,236 @@
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
+    },
+    {
+      "id": "animeonsen",
+      "name": "AnimeOnsen",
+      "description": "AniList-mapped AnimeOnsen provider using the Kotlin OAuth client-credentials API interceptor, page-derived search token, exact content/episode lookup, and native HLS/subtitle relay.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeonsen.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animeworldindia",
+      "name": "AnimeWorld India",
+      "description": "AniList-mapped AnimeWorld India provider using the Kotlin season_list and episode REST contracts; MyStream PHPSESSID/HLS playback stays inside RAW native WebView sessions.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeworldindia.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animexin",
+      "name": "AnimeXin",
+      "description": "AnimeStream API-compatible AniList episode resolver plus AnimeXin-specific OK.ru/Dood/native WebView hoster dispatch; encrypted HLS key dependencies fail closed pending a dedicated native key relay.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animexin.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animetoki",
+      "name": "AnimeToki",
+      "description": "AniList-mapped AnimeToki catalogue and worker-folder traversal with exact episode binding; Cloud/Drive session cookies remain native-only through RAW WebView.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animetoki.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "anizone",
+      "name": "AniZone",
+      "description": "AniList-mapped AniZone Alpine SSR item parser and episode default-player native resolver; Livewire pagination and non-default setVideo server selection remain native-session parity work.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/anizone.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "aniwaves",
+      "name": "AniWaves",
+      "description": "AniList-mapped AniWaves simple-hash RC4/Base64 VRF, episode/server/source lookup, Dood and EchoVideo HLS; Byse/BYFMS verification is handed to RAW native WebView.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/aniwaves.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animegg",
+      "name": "AnimeGG",
+      "description": "AniList-mapped AnimeGG detail/episode selectors, iframe traversal and Kotlin videoSources parsing for direct MP4/HLS.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animegg.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animenosub",
+      "name": "Animenosub",
+      "description": "AnimeStream API-compatible AniList episode resolver plus VidMoly/StreamWish shared extractors and native WebView fallback for Moon, Vtube and WolfStream session hosters.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animenosub.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animeparadise",
+      "name": "AnimeParadise",
+      "description": "Kotlin AnimeParadise REST search, LinkData ID/episode lookup, stream.m3u8 wrapper, ASS-first subtitle tracks and native manifest/subtitle relay.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeparadise.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animetake",
+      "name": "AnimeTake",
+      "description": "AniList-mapped AnimeTake catalogue/episode parser and redirect-script hoster extraction; browser-dependent Filemoon/Vidara/StreamTape routes use RAW native WebView sessions.",
+      "version": "1.0.0",
+      "author": "Secondary Agent",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animetake.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
     }
   ]
 }
