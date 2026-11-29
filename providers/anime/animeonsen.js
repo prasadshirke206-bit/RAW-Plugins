@@ -11,7 +11,7 @@ var AO_CLIENT_ID = "f296be26-28b5-4358-b5a1-6259575e23b7";
 var AO_CLIENT_SECRET = "349038c4157d0480784753841217270c3c5b35f4281eaee029de21cb04084235";
 
 function aoCtx(){return (globalThis&&globalThis.__CALL_ARGS__)||{};}
-function aoNorm(v){return String(v||"").normalize?String(v||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim():String(v||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();}
+function aoNorm(v){return String(v||"").normalize?String(v||"").normalize("NFKC").toLowerCase().replace(/[.,!?\u3000\\s\x27"()[\]{}:;|/\\_-]+/g," ").trim():String(v||"").toLowerCase().replace(/[.,!?\s\x27"()[\]{}:;|/\\_-]+/g," ").trim();}
 function aoTitles(ctx){
  var values=[];
  [ctx.title].concat(Array.isArray(ctx.titles)?ctx.titles:[]).concat(Array.isArray(ctx.aliases)?ctx.aliases:[]).forEach(function(v){if(typeof v==="string"&&v.trim())values.push(v.trim());});
