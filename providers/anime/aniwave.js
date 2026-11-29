@@ -4,7 +4,7 @@
  * AES-CBC/HMAC stream signing. Browser-only session challenges remain native-host work.
  */
 var ANIWAVE_ID = "aniwave";
-var ANIWAVE_MIRRORS = ["https://aniwavetv.bz", "https://aniwavetv.to", "https://aniwave.cz", "https://aniwave.me", "https://aniwave.net", "https://aniwavetv.se", "https://aniwavetv.com"];
+var ANIWAVE_MIRRORS = [];
 var ANIWAVE_MAPPER = "https://mapper.nekostream.site/api";
 var ANIWAVE_MEGA_KEY = "i?LMTAx0Q6,:}50U";
 var ANIWAVE_MEGA_IV = "W0;27ToaUpl_P%'c";
