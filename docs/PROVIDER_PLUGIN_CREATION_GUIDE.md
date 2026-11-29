@@ -16,37 +16,15 @@ Do not assume Node.js APIs exist. Use only the host-provided QuickJS APIs and ne
 getStreams(tmdbId, mediaType, season, episode)
 ```
 
-Identity is TMDB. The existing movie/TV scripts and call contract remain unchanged.
+Identity is TMDB. The first argument must be the canonical TMDB ID for the selected movie or TV series. `mediaType` is `movie` or `tv`. For TV, preserve the requested season and episode exactly.
 
-## Anime contract
-
-```js
-getStreams(anilistId, "anime", season, episode)
-```
-
-Identity is AniList. Do not pass a TMDB ID in the first argument.
-
-The host context may contain:
-- `anilistId` — canonical AniList identity;
-- `title`, `titles`, `aliases` — validated AniList title aliases;
-- `year`, `seasonYear`, `format`, `totalEpisodes`;
-- `episodeNumber`;
-- `preferredAudio`;
-- `providerMappings` — host-validated provider-specific IDs.
-
-A provider must prefer a validated provider mapping. If it performs title-based lookup, it must require one unique exact title-alias match. Ambiguous matches return no streams.
-
-Every anime candidate must include:
-- `anilistId` — exact canonical AniList ID used for the call;
-- `episodeNumber` — exact requested episode number.
-
-The RAW host must independently enforce equality with the active playback identity. Never rely only on a provider's own assertion.
+The host context is available through `globalThis.__CALL_ARGS__`. The host must independently enforce equality with the active playback identity; never rely only on a provider's own assertion.
 
 ## Stream candidate
 
 Required fields: `name`, `title`, `url`, `quality`, `type`, `provider`.
 
-Optional fields: `language`, `headers`, `subtitles`, `anilistId`, `episodeNumber`.
+Optional fields: `language`, `headers`, `subtitles`.
 
 See `schemas/stream-candidate.schema.json`.
 
@@ -56,13 +34,13 @@ Canonical quality tiers: 2160p, 1440p, 1080p, 720p, 480p, 360p, 240p and 144p.
 
 Only emit a resolution parsed from a provider response or manifest. Unknown resolution must remain `Auto`. Never fabricate audio languages or subtitles. RAW must verify manifests and MPV tracks before presenting selectable playback settings.
 
-## WebCrypto and network requirements
+## Network and runtime requirements
 
-The current anime conversions use the host's `fetch` bridge. AllAnime encrypted episode responses require `crypto.subtle` AES-GCM; Anikoto and AniLight MegaPlay payloads require AES-CBC support. A host without WebCrypto must report a clear capability failure rather than silently claiming the provider has no streams.
+Use only the host-provided QuickJS networking bridge and APIs. Respect host request timeouts, cancellation, response-size limits and provider isolation. A provider must not assume that native Android APIs or local proxy services are directly available inside QuickJS.
 
 ## Security
 
-- Enforce HTTPS, host policy, request timeouts, cancellation and response-size limits.
+- Enforce HTTPS and the host's allowed-host policy.
 - Reject localhost, private-network, `file:`, `content:` and cleartext HTTP targets by default.
 - Do not expose OAuth, Supabase, API or signing secrets to plugins.
 - Do not bypass CAPTCHA, DRM, authentication or access controls.
@@ -71,9 +49,9 @@ The current anime conversions use the host's `fetch` bridge. AllAnime encrypted 
 ## Release checklist
 
 1. Manifest schema and provider file paths validate.
-2. Movie/TV provider entries and scripts remain unchanged.
-3. Anime scripts pass QuickJS syntax and no-network contract tests.
-4. Every candidate carries the exact AniList ID and episode number.
+2. Movie/TV provider entries and scripts are reviewed for unintended changes.
+3. Provider scripts pass QuickJS syntax and no-network contract tests.
+4. Every candidate belongs to the exact requested TMDB movie or TV episode.
 5. Returned URL and headers pass host policy.
 6. No invented quality, language or subtitle claims.
 7. Cancellation and stale-session tests pass.
