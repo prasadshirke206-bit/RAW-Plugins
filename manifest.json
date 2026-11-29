@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.3.9",
+  "version": "1.4.0",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -836,6 +836,25 @@
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
+    },
+    {
+      "id": "animeonsen",
+      "name": "AnimeOnsen",
+      "description": "AniList exact-alias mapped AnimeOnsen API provider with OAuth token refresh, Meilisearch token lookup, episode-bound HLS and real subtitle tracks.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeonsen.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "sub"
+      ]
     }
   ]
 }
