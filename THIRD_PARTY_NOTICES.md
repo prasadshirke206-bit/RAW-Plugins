@@ -1,19 +1,7 @@
 # Third-Party Notices
 
-## Original Kotlin anime provider source
+## Retained native support modules
 
-The Kotlin source references retained under `anime/providers/` originate from:
+The `extractors/` and `libraries/` directories retain reusable native Kotlin support modules. They are kept separate from the JavaScript movie/TV provider catalogue. The anime-provider Kotlin and QuickJS implementations, their provider-specific parity notes, and their integration patch have been removed from this repository.
 
-- [salmanbappi/sb-extensions-source](https://github.com/salmanbappi/sb-extensions-source)
-
-That upstream repository declares the Apache License, Version 2.0. The original provider files remain in the repository and have not been edited as part of the QuickJS conversion. See `licenses/sb-extensions-source-APACHE-2.0.txt`.
-
-## JavaScript reference material
-
-The implementation was checked against the original RAW Kotlin provider behaviour and public JavaScript reference implementations from:
-
-- [Mallyd11/mangayomi-anime-extensions](https://github.com/Mallyd11/mangayomi-anime-extensions)
-- [m2k3a/mangayomi-extensions](https://github.com/m2k3a/mangayomi-extensions)
-- [kirielios/tsuyoushi](https://github.com/kirielios/tsuyoushi) for Anikoto's public VRF transformation chain.
-
-The referenced extension repositories declare Apache License 2.0. The RAW plugin files are independent ports for RAW's host contract; they are not byte-for-byte copies of those projects. See `licenses/mangayomi-APACHE-2.0.txt` for the relevant license text.
+The license texts under `licenses/` are retained with the native support material. Preserve applicable upstream attribution and license terms when using or redistributing any retained module.
