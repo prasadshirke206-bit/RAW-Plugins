@@ -210,8 +210,8 @@ test("AnimeToki selects a Cloud/Drive file by episode and creates native range p
 
 test("AniZone resolves exact episode through Livewire page state and Vidstack HLS", async () => {
   const searchHtml = '<div class="ani items"><div class="item"><a href="/anime/fixture"><span x-text="AnimeTitle">Fixture Anime</span></a><div x-data="animeDict: JSON.parse(\'{\\\"fixture\\\":{\\\"1\\\":\\\"Fixture Anime\\\",\\\"5\\\":\\\"Fixture Anime\\\"}}\'), anmSlug: \'fixture\'"></div></div></div>';
-  const episodeItems = '<div x-data="items: JSON.parse(\'[{&quot;slug&quot;:&quot;1&quot;,&quot;url&quot;:&quot;/episode/1&quot;,&quot;title_list&quot;:{}}]\')"></div>';
-  const player = '<div x-data="vidstackPlayer: JSON.parse(\'{&quot;src&quot;:&quot;https://media.example/master.m3u8&quot;,&quot;subtitles&quot;:[]}\')"></div>';
+  const episodeItems = '<div x-data="items: JSON.parse(\'[\\u0022slug\\u0022:\\u00221\\u0022,\\u0022url\\u0022:\\u0022/episode/1\\u0022,\\u0022title_list\\u0022:{}]\')"></div>';
+  const player = '<div x-data="vidstackPlayer: JSON.parse(\'{\\u0022src\\u0022:\\u0022https://media.example/master.m3u8\\u0022,\\u0022subtitles\\u0022:[]} \')"></div>';
   const { getStreams, proxyCalls, logs, fetchCalls } = loadProvider("providers/anime/anizone.js", async (url) => {
     if (url === "https://anizone.to/anime?search=fixture%20anime&sort=title-asc") return response(searchHtml, { url });
     if (url === "https://anizone.to/anime/fixture") return response(episodeItems, { url });
@@ -232,7 +232,7 @@ test("AniZone follows every Livewire cursor page and retries a 419 with refreshe
   const animeUrl = "https://anizone.to/anime/fixture";
   const initialHtml = String.raw`<main><div wire:snapshot="snapshot-0"></div></main>
     <script data-csrf="csrf-0"></script>
-    <div x-data="items: JSON.parse('[\\u0022slug\\u0022:\\u00221\\u0022,\\u0022url\\u0022:\\u0022/anime/fixture/episode/1\\u0022,\\u0022title_list\\u0022:{\\u00221\\u0022:\\u0022One\\u0022},\\u0022summary\\u0022:\\u0022contains \\u0022quoted\\u0022 text\\u0022]'), nextCursor: 'cursor-1'">
+    <div x-data="items: JSON.parse('[{\u0022slug\u0022:\u00221\u0022,\u0022url\u0022:\u0022/anime/fixture/episode/1\u0022,\u0022title_list\u0022:{\u00221\u0022:\u0022One\u0022},\u0022summary\u0022:\u0022contains \u0022quoted\u0022 text\u0022}]'), nextCursor: 'cursor-1'">
       <div x-intersect="loadMore"></div>
     </div>`;
   const calls = [];
