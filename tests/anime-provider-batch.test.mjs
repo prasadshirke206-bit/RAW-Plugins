@@ -112,7 +112,7 @@ test("AnimeOnsen maps AniList title and exact episode through OAuth/search/API a
 });
 
 test("AnimeWorld India resolves exact season episode and Mystream HLS session", async () => {
-  const { getStreams, proxyCalls } = loadProvider("providers/anime/animeworldindia.js", async (url, init) => {
+  const { getStreams, proxyCalls, logs } = loadProvider("providers/anime/animeworldindia.js", async (url, init) => {
     if (url.startsWith("https://anime-world.co/advanced-search/")) {
       return response('<div class="col-span-1"><a href="/anime/fixture"><img src="/cover.jpg"><div class="font-medium line-clamp-2 mb-3">Fixture Anime</div></a></div></div>', { url });
     }
