@@ -89,7 +89,7 @@ test("ReAnime follows AniList → exact episode → FlixCloud token/stream and R
         limit: 36, offset: 0, total: 1,
         results: [
           { anime_id: "fixture-wrong", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" } },
-          { anime_id: "fixture-slug", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" } }
+          { anime_id: "fixture-slug", title: { english: "ReAnime Fixture", romaji: "ReAnime Fixture" }, cover_image: { extra_large: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-fixture.jpg" } }
         ]
       }, { url });
     }
