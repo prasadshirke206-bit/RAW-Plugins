@@ -73,13 +73,13 @@ test("all new provider modules parse and reject non-anime/invalid AniList calls 
 
 test("AnimeWorld India recognizes only MyStream player entries and preserves player fields", () => {
   const { exports } = loadProvider("animeworldindia");
-  const players = exports.parsePlayers({
+  const players = exports.parsePlayers(JSON.stringify({
     players: [
       { type: "stream", server: "Mystream", language: "english", url: "https://mystream.example/e/abc" },
       { type: "download", server: "Mystream", language: "english", url: "https://mystream.example/d/abc" },
       { type: "stream", server: "Other", language: "english", url: "https://other.example/e/abc" }
     ]
-  });
+  }));
   assert.equal(players.length, 3);
   assert.equal(players[0].server, "Mystream");
   assert.equal(players[0].language, "english");
@@ -167,7 +167,7 @@ test("provider mappings and media candidates keep provider IDs distinct", () => 
   };
   for (const id of ids) {
     const { source } = loadProvider(id);
-    assert.match(source, new RegExp('var\\s+' + symbols[id] + '\\s*=\\s*["\\']' + id + '["\\']'), id);
+    assert.match(source, new RegExp("var\\\\s+" + symbols[id] + "\\\\s*=\\\\s*[\"']" + id + "[\"']"), id);
     assert.match(source, /episodeNumber/, id + " episode identity");
   }
 });
