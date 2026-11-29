@@ -81,8 +81,8 @@ test("AniZone source parser supports direct, file-object and quality-keyed shape
   vm.runInNewContext(source, sandbox);
   const parse = sandbox.module.exports.__test.sources;
   assert.equal(parse({ sources: "https://cdn.example/a.m3u8" })[0].url, "https://cdn.example/a.m3u8");
-  assert.equal(parse({ file: "https://cdn.example/a.mp4" })[0].url, "https://cdn.example/a.mp4");
-  assert.equal(parse({ "1080p": ["https://cdn.example/a.m3u8"] })[0].url, "https://cdn.example/a.m3u8");
+  assert.equal(parse({ sources: { file: "https://cdn.example/a.mp4" } })[0].url, "https://cdn.example/a.mp4");
+  assert.equal(parse({ sources: { "1080p": ["https://cdn.example/a.m3u8"] } })[0].url, "https://cdn.example/a.m3u8");
   assert.equal(sandbox.module.exports.__test.quality(900), "Auto");
 });
 
