@@ -233,9 +233,10 @@ test("AniWaves signs episode AJAX with Kotlin simple-hash RC4 and proxies EchoVi
   assert.equal(streams[0].subtitles.length, 1);
   assert.equal(streams[0].subtitles[0].format, "vtt");
   assert.equal(proxyCalls.length, 2);
-  assert.deepEqual(JSON.parse(JSON.stringify(proxyCalls[0].options)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(proxyCalls[1].options)), {
     rewriteManifests: true,
     decodeNumericHls: true,
     appendEndList: true
   });
+  assert.equal(proxyCalls[0].url, "https://subs.example/en.vtt");
 });
