@@ -65,7 +65,7 @@ The branch CI run for commit `5401673698523b5714ce80c342274d3d0f3d51aa` passes `
 | AnimeStream | PORTED_WITH_GAPS | JS follows Kotlin's season pagination, retains main/alternate-audio/hard-sub playlist routes, preserves audio-group masters, and inspects nested HLS playlists. It fails closed when a playlist requires an external encrypted-key URI. Kotlin's local proxy rewrites playlist/segment/key URLs and decrypts keys with a media-ID-derived AES key; that native capability remains unported. |
 | Animostream | PORTED_WITH_GAPS | JS parses Blogger animeData/server arrays and now routes EmbedSeek and StreamWish through the shared QuickJS runtime, alongside Abyss, Dood, StreamTape and VidMoly. UniversalExtractor embed fallback now calls RAW's native WebView bridge; HLS, non-DRM DASH and progressive media are relayed through session-bound loopback URLs. Filemoon remains intentionally unsupported; live MPV playback remains unverified. Filemoon is intentionally not bundled because its available flow requires automated challenge/PoW verification. Real-device playback remains unverified. |
 
-## Disabled providers
+## Remaining parity gaps
 
 Only AniLab remains implementation-blocked. Its Kotlin source must remain available until a legitimate official host-owned request-signing integration exists. RAW does not impersonate the official app or synthesize its request signature.
 
