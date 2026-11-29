@@ -160,9 +160,14 @@ test("AnimeOnsen search title mapping refuses ambiguous duplicate hits", async (
 });
 
 test("provider mappings and media candidates keep provider IDs distinct", () => {
+  const symbols = {
+    animeonsen: "AO_ID", animeworldindia: "AWI_ID", animexin: "AST_ID",
+    animetoki: "ATK_ID", anizone: "AZ_ID", aniwaves: "AW_ID",
+    animegg: "AG_ID", animenosub: "AST_ID", animeparadise: "AP_ID", animetake: "AT_ID"
+  };
   for (const id of ids) {
     const { source } = loadProvider(id);
-    assert.match(source, new RegExp('var\\s+' + id.toUpperCase() + '_ID\\s*=\\s*["\\']' + id + '["\\']'), id);
+    assert.match(source, new RegExp('var\\s+' + symbols[id] + '\\s*=\\s*["\\']' + id + '["\\']'), id);
     assert.match(source, /episodeNumber/, id + " episode identity");
   }
 });
