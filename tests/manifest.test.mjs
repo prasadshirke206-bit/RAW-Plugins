@@ -12,7 +12,7 @@ const existingMovieTvIds = [
   "bingr", "movy", "4khdhub", "hdhub4u", "bollyflix",
   "cinevood", "freekz", "net77", "uhdmovies", "vegamovies"
 ];
-const activeAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime"];
+const activeAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","animeonsen","animeworldindia","animexin","animetoki","anizone","aniwaves","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime"];
 const pendingAnimeIds = ["anilab","animepahe","aniwave","av1encodes"];
 const animeIds = [...activeAnimeIds, ...pendingAnimeIds];
 
@@ -64,7 +64,7 @@ test("movie/TV provider catalogue entries remain intact", () => {
   }
 });
 
-test("exactly 27 anime providers are registered with explicit enablement", () => {
+test("exactly 33 anime providers are registered with explicit enablement", () => {
   const anime = manifest.providers.filter((provider) => provider.supportedTypes.includes("anime"));
   assert.deepEqual(anime.map((provider) => provider.id).sort(), animeIds.slice().sort());
   for (const provider of anime) {
