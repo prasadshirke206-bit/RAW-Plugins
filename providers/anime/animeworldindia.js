@@ -154,8 +154,9 @@ function awExactEpisode(seasons, requested) {
     var all=season && season.episodes && season.episodes.all;
     if (!Array.isArray(all)) throw new Error("episode list invalid");
     all.slice().reverse().forEach(function (row) {
-      var n=parseInt(String(row && row.metadata && row.metadata.number || ""),10);
-      var parsed=Number.isFinite(n) ? n : fallback;
+      var rawNumber=String(row && row.metadata && row.metadata.number || "");
+      var parsed=/^[+-]?\\d+$/.test(rawNumber) ? Number(rawNumber) : NaN;
+      var parsed=Number.isFinite(parsed) ? parsed : fallback;
       var assigned=single ? parsed : fallback;
       if (Math.abs(assigned-requested)<0.0001) matches.push(row);
       fallback++;
@@ -233,7 +234,7 @@ function awCandidate(variant,player,identity,headers) {
 async function awMyStream(player,identity,detailUrl) {
   var watchUrl=awHttps(player.url,detailUrl);
   if (!watchUrl) return [];
-  var response=await awFetch(watchUrl,{headers:awHeaders(detailUrl)});
+  var response=await awFetch(watchUrl,{headers:awHeaders(AWI_BASE+"/")});
   var html=await response.text();
   var host=watchUrl.split("/watch")[0];
   if (!host || host===watchUrl || host.indexOf("https://")!==0) return [];
@@ -243,9 +244,9 @@ async function awMyStream(player,identity,detailUrl) {
   var call=html.slice(at+6), marker=call.indexOf(', "');
   if (marker<0) return [];
   var start=marker+3, end=call.indexOf('"',start), code=call.slice(start,end);
-  if (end<=start || !/^[A-Za-z0-9_-]{1,200}$/.test(code)) return [];
+  if (end<=start || code.length>512 || /[\\r\\n]/.test(code)) return [];
   var master=host+"/m3u8/"+encodeURIComponent(code)+"/master.txt?s=1&cache=1";
-  var headers=awHeaders(detailUrl);
+  var headers=awHeaders(AWI_BASE+"/");
   headers.Cookie=awCookie(response);
   headers.Accept="*/*";
   var playlistResponse=await awFetch(master,{headers:headers});
@@ -297,7 +298,7 @@ function awSort(candidates,context) {
   return candidates.slice().sort(function (a,b) {
     function rank(x) {
       var q=String(x.quality || "Auto").toLowerCase().replace(/p$/,"");
-      return q===preferred ? 0 : q==="auto" ? 99 : 50;
+      return q===preferred ? 0 : 1;
     }
     return rank(a)-rank(b);
   });
