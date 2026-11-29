@@ -12,9 +12,10 @@ const existingMovieTvIds = [
   "bingr", "movy", "4khdhub", "hdhub4u", "bollyflix",
   "cinevood", "freekz", "net77", "uhdmovies", "vegamovies"
 ];
-const activeAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime"];
+const implementedAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime"];
 const pendingAnimeIds = ["anilab","animepahe","aniwave","av1encodes"];
-const animeIds = [...activeAnimeIds, ...pendingAnimeIds];
+const animeIds = [...implementedAnimeIds, ...pendingAnimeIds];
+const enabledAnimeIds = ["reanime"];
 
 test("manifest retains the existing QuickJS movie/TV contract", () => {
   assert.equal(manifest.id, "raw-plugins");
@@ -59,19 +60,20 @@ test("movie/TV provider catalogue entries remain intact", () => {
   assert.deepEqual(movieTv.map((provider) => provider.id).sort(), existingMovieTvIds.slice().sort());
   for (const provider of movieTv) {
     assert.ok(provider.filename.startsWith("providers/movie-tv/"));
-    if (provider.enabled) assert.doesNotMatch(provider.description, /disabled pending|must not be enabled/i, provider.id);
+    assert.equal(provider.enabled, true, provider.id);
+    assert.doesNotMatch(provider.description, /disabled pending|must not be enabled/i, provider.id);
     assert.ok(provider.supportedTypes.every((type) => type === "movie" || type === "tv"));
   }
 });
 
-test("exactly 27 anime providers are registered with explicit enablement", () => {
+test("only ReAnime is publisher-enabled for isolated anime playback testing", () => {
   const anime = manifest.providers.filter((provider) => provider.supportedTypes.includes("anime"));
   assert.deepEqual(anime.map((provider) => provider.id).sort(), animeIds.slice().sort());
   for (const provider of anime) {
     assert.deepEqual(provider.supportedTypes, ["anime"]);
-    // All registered anime providers are enabled in the catalogue by user decision.
-    // Pending implementations remain fail-closed until their QuickJS ports are complete.
-    assert.equal(provider.enabled, true, provider.id);
+    // ReAnime is the sole publisher-enabled anime provider during focused playback validation.
+    // Other provider scripts remain in the catalogue but are not downloaded or executed.
+    assert.equal(provider.enabled, enabledAnimeIds.includes(provider.id), provider.id);
     assert.ok(provider.filename.startsWith("providers/anime/"));
     assert.ok(provider.filename.endsWith(".js"));
   }
@@ -83,7 +85,7 @@ test("anime QuickJS scripts parse and expose a fail-closed getStreams entrypoint
     const source = fs.readFileSync(filename, "utf8");
     assert.match(source, /async function getStreams\s*\(\s*anilistId\s*,\s*mediaType\s*,\s*season\s*,\s*episode/);
     assert.match(source, /globalThis\.getStreams\s*=\s*getStreams/);
-    if (activeAnimeIds.includes(provider.id)) {
+    if (implementedAnimeIds.includes(provider.id)) {
       assert.match(source, /anilistId/);
       assert.match(source, /episodeNumber/);
     } else {

@@ -40,10 +40,13 @@ The app must compare `anilistId` and `episodeNumber` against the active playback
 - `anineko.js` — AniNeko server buttons and directly visible HLS/MP4.
 - `animestream.js` — AnimeStream REST catalogue/episode APIs and locale HLS.
 - `animostream.js` — Animostream Blogger animeData, shared Abyss/Dood/StreamTape/VidMoly extraction and direct HLS/MP4.
-- `anilab.js`, `animepahe.js`, `animesogo.js`, `animesuge.js`, `anisnatch.js`, `aniwave.js`, `av1encodes.js`, `reanime.js`, `senshi.js` — disabled fail-closed entries pending the host integrations documented in the runtime guide.
+- `reanime.js` — AniList-to-ReAnime exact mapping, episode/server resolution, FlixCloud token exchange, subtitle extraction and native FlixProxy-compatible HLS sessions.
+- `anilab.js`, `animepahe.js`, `animesogo.js`, `animesuge.js`, `anisnatch.js`, `aniwave.js`, `av1encodes.js`, `senshi.js` — provider-specific entries whose remaining host requirements and limitations are documented in the runtime guide.
 
 See `docs/RAW_APP_ANIME_RUNTIME_INTEGRATION.md` for the host requirements and known limitations. The proposed Android WebView stream resolver contract is in `docs/RAW_APP_ANIME_WEBVIEW_BRIDGE_SPEC.md`.
 
-## Enabled vs. disabled
+## Current testing rollout
 
-The manifest registers 27 anime sources in total. Eighteen entries are enabled (the five earlier ports plus thirteen new direct-flow ports). Nine entries remain disabled because the current upstream code depends on native Android/local proxy components, official-client request signing, unavailable shared source code, or verification/session capabilities that QuickJS does not provide. Disabled scripts return an empty array; RAW must honor the `enabled: false` manifest flag.
+The root `manifest.json` currently enables **ReAnime only** for focused anime playback validation. The other 26 anime entries remain in the manifest with `enabled: false`, so RAW's repository loader must not download, register, or execute them during this test phase. Their JavaScript source files and Kotlin reference implementations are preserved; they are not being deleted.
+
+All existing movie/TV provider enablement remains unchanged. Re-enable additional anime providers only after ReAnime passes the parity, native proxy and real-device MPV acceptance tests.
