@@ -27,6 +27,8 @@ function setup() {
     module: { exports: {} },
     URL,
     URLSearchParams,
+    setTimeout,
+    clearTimeout,
     TextEncoder,
     TextDecoder,
     Uint8Array,
@@ -34,22 +36,6 @@ function setup() {
     atob,
     btoa,
     console: { log() {}, warn() {}, error() {} },
-    RAWAnimeExtractors: {
-      async dood(url, options) {
-        return [{
-          name: options.labelPrefix + " Doodstream mirror",
-          title: options.labelPrefix + " Doodstream mirror",
-          url: "https://cdn.example/video.mp4",
-          quality: "Auto",
-          type: "mp4",
-          provider: options.provider,
-          headers: {},
-          subtitles: [],
-          anilistId: options.anilistId,
-          episodeNumber: options.episodeNumber
-        }];
-      }
-    },
     fetch: async (url, init = {}) => {
       calls.push({ url: String(url), init });
       if (String(url) === "https://graphql.anilist.co") {
@@ -62,6 +48,8 @@ function setup() {
       if (String(url).startsWith("https://animexin.dev/page/1/")) return response(search);
       if (String(url) === "https://animexin.dev/anime/naruto/") return response(details);
       if (String(url) === "https://animexin.dev/anime/naruto/episode-1") return response(player);
+      if (String(url) === "https://dood.example/e/demo123") return response('<title>Demo 1080p</title><script>var src = \'/pass_md5/token123\';</script>');
+      if (String(url) === "https://dood.example/pass_md5/token123") return response("https://cdn.example/video/");
       throw new Error("Unexpected AnimeXin fixture URL: " + url);
     }
   };
@@ -76,7 +64,9 @@ test("AnimeXin maps AniList title and exact episode to the original mirror resol
   assert.equal(videos[0].provider, "animexin");
   assert.equal(videos[0].anilistId, "20");
   assert.equal(videos[0].episodeNumber, 1);
-  assert.equal(videos[0].url, "https://cdn.example/video.mp4");
+  assert.match(videos[0].url, /^https:\/\/cdn\.example\/video\/[A-Za-z0-9]{10}\?token=token123&expiry=\d+$/);
+  assert.equal(videos[0].type, "mp4");
+  assert.equal(videos[0].quality, "1080p");
   assert.ok(calls.some((x) => x.url === "https://animexin.dev/anime/naruto/episode-1"));
 });
 
