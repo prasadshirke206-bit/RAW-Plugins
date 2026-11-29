@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.3.9",
+  "version": "1.4.2",
   "manifestVersion": 1,
   "description": "Official RAW streaming plugins for movies, TV and anime.",
   "app": {
@@ -705,7 +705,7 @@
     {
       "id": "anilab",
       "name": "AniLab",
-      "description": "Disabled: provider playback requires Kyoto Player's official app request-signature integration; no signature impersonation is included.",
+      "description": "AniLab catalogue entry intentionally fail-closed: the original Kotlin source requires an official-app request signature. RAW does not impersonate the official app or synthesize that signature; a legitimate host-owned integration is still required.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -718,9 +718,95 @@
       "contentLanguage": []
     },
     {
+      "id": "animegg",
+      "name": "AnimeGG",
+      "description": "AniList-mapped AnimeGG catalogue and episode parsing with Kotlin subbed/dubbed/raw tab identity, videoSources JSON normalization and observed MP4/HLS candidates.",
+      "version": "1.0.1",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animegg.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub",
+        "raw"
+      ]
+    },
+    {
+      "id": "animenosub",
+      "name": "Animenosub",
+      "description": "AnimeStream-compatible AniList episode resolver with observed locale HLS playlists and native WebView fallback for supported session hosters.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animenosub.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "animeparadise",
+      "name": "AnimeParadise",
+      "description": "AniList-mapped AnimeParadise REST search, exact episode and stream-link resolution, subtitle tracks, and native HLS manifest relay.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeparadise.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "sub",
+        "multi"
+      ]
+    },
+    {
+      "id": "animetake",
+      "name": "AnimeTake",
+      "description": "AniList-mapped AnimeTake catalogue and episode parser with redirect-script hoster discovery and identity-bound native WebView extraction.",
+      "version": "1.0.0",
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animetake.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "multi"
+      ]
+    },
+    {
       "id": "animepahe",
       "name": "AnimePahe",
-      "description": "Disabled: current Kotlin flow depends on Cloudflare/session handling and native HLS/Kwik extractors; pending legitimate browser/session host support.",
+      "description": "AniList-mapped AnimePahe provider with Kotlin source mirrors (animepahe.pw, animepahe.com, animepahe.org), API search/release session mapping and exact episode selection. Kwik/paheWin playback uses RAW's identity-bound native WebView; Cloudflare verification remains user-mediated.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -729,8 +815,13 @@
       "filename": "providers/anime/animepahe.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
-      "contentLanguage": []
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "en"
+      ]
     },
     {
       "id": "animesogo",
@@ -780,8 +871,8 @@
     {
       "id": "aniwave",
       "name": "AniWave",
-      "description": "Disabled: depends on the upstream VRF/extractor chain and native HLS proxy; pending a host capability for those dependencies.",
-      "version": "1.0.0",
+      "description": "AniWave AnikotoTheme RC4 episode VRF, AJAX server/source resolution, MegaPlay key refresh and identity-bound native media proxy with provider-scoped PNG/JPEG/GIF MPEG-TS wrapper removal.",
+      "version": "1.0.1",
       "author": "Unfiltered Raw",
       "supportedTypes": [
         "anime"
@@ -789,13 +880,20 @@
       "filename": "providers/anime/aniwave.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
-      "contentLanguage": []
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub"
+      ]
     },
     {
       "id": "av1encodes",
       "name": "AV1Encodes",
-      "description": "Disabled: current provider flow includes site verification/ad-check gates and native extractor dependencies; pending a legitimate session handoff.",
+      "description": "AniList-mapped AV1Encodes provider with Kotlin source mirrors (av1encodes.com, animealpha.cc, av1please.com), season/resolution episode selection, DDL token request and stream/watch/DASH candidate extraction. Unknown hosters use RAW's identity-bound WebView; verification remains user-mediated.",
       "version": "1.0.0",
       "author": "Unfiltered Raw",
       "supportedTypes": [
@@ -804,8 +902,15 @@
       "filename": "providers/anime/av1encodes.js",
       "enabled": true,
       "hasSettings": false,
-      "formats": [],
-      "contentLanguage": []
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd",
+        "mkv"
+      ],
+      "contentLanguage": [
+        "multi"
+      ]
     },
     {
       "id": "reanime",
@@ -836,6 +941,139 @@
       "hasSettings": false,
       "formats": [],
       "contentLanguage": []
+    },
+    {
+      "id": "animeonsen",
+      "name": "AnimeOnsen",
+      "description": "AniList-mapped AnimeOnsen API provider with client-credentials OAuth, site-derived Meilisearch bearer, exact title/episode matching, mapped subtitle languages and native HLS relay.",
+      "version": "1.0.0",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "multi"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeonsen.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animeworldindia",
+      "name": "AnimeWorld India",
+      "description": "AniList-mapped AnimeWorld India WordPress/season JSON provider with language filtering, Mystream PHPSESSID session extraction and native HLS playlist relay.",
+      "version": "1.0.0",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "all",
+        "bn",
+        "en",
+        "hi",
+        "ja",
+        "ml",
+        "mr",
+        "ta",
+        "te"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeworldindia.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animexin",
+      "name": "AnimeXin",
+      "description": "AnimeStream-compatible AniList/season/episode API adapter with Kotlin Vidstreaming AES-CBC parameter, ID and source decryption; shared OK.ru/Dailymotion/Dood/GDrive/YouTube extractors and identity-bound native HLS/DASH relay.",
+      "version": "1.0.1",
+      "formats": [
+        "m3u8",
+        "mp4",
+        "mpd"
+      ],
+      "contentLanguage": [
+        "multi"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animexin.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animetoki",
+      "name": "AnimeToki",
+      "description": "AniList-mapped AnimeToki WordPress episode provider with recursive Cloud/Drive and workers.dev folder traversal, exact episode file selection and native range-capable media relay.",
+      "version": "1.0.0",
+      "formats": [
+        "mp4",
+        "mkv",
+        "webm",
+        "avi",
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "en"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animetoki.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "anizone",
+      "name": "AniZone",
+      "description": "AniList-mapped AniZone Livewire snapshot/CSRF handling, cursor pagination, 419 refresh retry, server selection, Vidstack audio/subtitle preservation and native HLS relay.",
+      "version": "1.0.1",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub",
+        "multi"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/anizone.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "aniwaves",
+      "name": "AniWaves",
+      "description": "AniWaves AniList mapping, Kotlin VRF/API extraction, EchoVideo and Dood routes, identity-bound native HLS proxy with numeric-byte playlist decoding and ENDLIST repair; verification challenges remain user-mediated.",
+      "version": "1.0.1",
+      "formats": [
+        "m3u8",
+        "mp4"
+      ],
+      "contentLanguage": [
+        "sub",
+        "dub",
+        "soft-sub"
+      ],
+      "author": "Unfiltered Raw",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/aniwaves.js",
+      "enabled": true,
+      "hasSettings": false
     }
   ]
 }

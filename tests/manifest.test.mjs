@@ -12,8 +12,8 @@ const existingMovieTvIds = [
   "bingr", "movy", "4khdhub", "hdhub4u", "bollyflix",
   "cinevood", "freekz", "net77", "uhdmovies", "vegamovies"
 ];
-const activeAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime"];
-const pendingAnimeIds = ["anilab","animepahe","aniwave","av1encodes"];
+const activeAnimeIds = ["allanime","anikage","anikoto","anilight","miruro","anichan","anikura","anikuro","animeheaven","animeonsen","animeworldindia","animexin","animetoki","anizone","aniwaves","animepahe","aniwave","av1encodes","anipm","animesaga","anitusk","animesalt","fouranimo","animotvslash","anineko","animestream","animostream","animesuge","anisnatch","animesogo","senshi","reanime","animegg","animenosub","animeparadise","animetake"];
+const pendingAnimeIds = ["anilab"];
 const animeIds = [...activeAnimeIds, ...pendingAnimeIds];
 
 test("manifest retains the existing QuickJS movie/TV contract", () => {
@@ -64,13 +64,13 @@ test("movie/TV provider catalogue entries remain intact", () => {
   }
 });
 
-test("exactly 27 anime providers are registered with explicit enablement", () => {
+test("exactly 37 anime providers are registered with explicit enablement", () => {
   const anime = manifest.providers.filter((provider) => provider.supportedTypes.includes("anime"));
   assert.deepEqual(anime.map((provider) => provider.id).sort(), animeIds.slice().sort());
   for (const provider of anime) {
     assert.deepEqual(provider.supportedTypes, ["anime"]);
     // All registered anime providers are enabled in the catalogue by user decision.
-    // Pending implementations remain fail-closed until their QuickJS ports are complete.
+    // AniLab remains fail-closed because its source requires an official-app request signature that RAW does not impersonate.
     assert.equal(provider.enabled, true, provider.id);
     assert.ok(provider.filename.startsWith("providers/anime/"));
     assert.ok(provider.filename.endsWith(".js"));
@@ -87,8 +87,7 @@ test("anime QuickJS scripts parse and expose a fail-closed getStreams entrypoint
       assert.match(source, /anilistId/);
       assert.match(source, /episodeNumber/);
     } else {
-      // Catalogue-enabled does not mean extraction is implemented. Until its
-      // provider-specific port lands, the placeholder must fail closed.
+      // AniLab is intentionally fail-closed until a legitimate official host-owned signature integration exists.
       assert.match(source, /return\s*\[\]\s*;/, provider.id);
     }
     new vm.Script(source, { filename });
