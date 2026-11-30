@@ -1,716 +1,361 @@
-// HiAnime — anime source for the Zangetsu provider repo (hianime.at).
-//
-// The site renders its catalogue server-side, so browse/detail/episodes are all
-// regex over HTML. The two ajax routes the player uses aren't in the page markup
-// at all — the theme builds them from a `rest_url` config — so they're spelled
-// out here:
-//   /search?keyword=                           -> flw-item cards
-//   /<slug>                                    -> poster, synopsis, sub/dub ticks
-//   /api/theme/episode/list/<animeId>          -> { html } of ep-item anchors
-//   /api/theme/episode/servers?episodeId=<id>  -> { html }, data-hash = b64 embed
-//   <embed>/stream/getSources(New)?id=&type=   -> m3u8 + subtitle tracks
-//
-// The anime id is just the trailing number of the slug (dan-da-dan-86 -> 86).
-//
-// VidPlay (vidtube) uses getSources. MegaPlay now encrypts BOTH getSources and
-// getSourcesNew into an `enc` blob, so it hands us nothing playable any more.
-// Zoko has no sources endpoint at all — the embed page carries the whole player
-// config in one obfuscated blob, which is a request cheaper than either.
-//
-// That mix matters: roughly a quarter of episodes list no VidPlay server (ep1 of
-// One Piece and Naruto among them). Those used to fail outright with every other
-// server either encrypted or unsupported. Zoko is on all of them.
-
-var SOURCE_ID = (typeof __SOURCE_ID !== 'undefined' && __SOURCE_ID)
-  ? String(__SOURCE_ID) : 'hianime';
-
-var SITE = 'https://hianime.at';
-var API = SITE + '/api/theme/';
-var UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-  + '(KHTML, like Gecko) Chrome/124.0 Safari/537.36';
-// Embed hosts that hand back a plain m3u8 (via getSources or getSourcesNew).
-var PLAYER_RE = /^https?:\/\/(?:[a-z0-9-]+\.)?(?:vidtube\.[a-z]+|megaplay\.[a-z]+)/i;
-// Zoko is extracted differently — see _extractZoko.
-var ZOKO_RE = /^https?:\/\/(?:[a-z0-9-]+\.)?zokoanime\.[a-z]+/i;
-// Fixed XOR key from the player's own core/obfuscate.js.
-var ZOKO_KEY = 'otaku-embed-v1';
-
-function getInfo() {
-  return { name: 'HiAnime', lang: 'en', baseUrl: SITE,
-    logo: SITE + '/favicon.ico', type: 'anime', version: '1.2.2' };
+/*
+ * Animadroid provider-port compatibility layer.
+ * Derived from borovas-dev/animadroid (GPL-3.0), commit
+ * f741f97f714a30cd3f02a871f7ad7cc544a199ea. Adapted for RAW's QuickJS API v1.
+ * See providers/anime/NOTICE.md and providers/anime/LICENSE.
+ */
+var cheerio = require('cheerio');
+var RAW_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+var RAW_ALLOWED_QUALITIES = { '2160p':1, '1440p':1, '1080p':1, '720p':1, '480p':1, '360p':1, '240p':1, '144p':1, 'Auto':1 };
+function rawContext(extra) {
+  var base = (typeof globalThis !== 'undefined' && globalThis.__CALL_ARGS__) || {};
+  var out = {};
+  Object.keys(base).forEach(function(k) { out[k] = base[k]; });
+  if (extra && typeof extra === 'object') Object.keys(extra).forEach(function(k) { out[k] = extra[k]; });
+  return out;
 }
-
-// VidPlay (vidtube) only exposes getSources. MegaPlay's getSourcesNew used to
-// return a plain sources.file and no longer does — kept pointing at it anyway,
-// since it's the endpoint that would come back first if they ever relent.
-function _sourcesUrl(base, dataId, type) {
-  var path = /megaplay\.[a-z]+/i.test(String(base || ''))
-    ? '/stream/getSourcesNew' : '/stream/getSources';
-  return base + path + '?id=' + dataId + '&type=' + type;
+function rawNormTitle(value) {
+  return String(value || '').toLowerCase().replace(/&amp;/g, 'and').replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}]+/gu, '').trim();
 }
-
-function _mode(opts) { return (opts && opts.category === 'dub') ? 'dub' : 'sub'; }
-
-// GET a page as text. `xhr` adds the ajax header the /api/theme routes are
-// called with by the site itself — they answer without it today, but sending it
-// costs nothing and survives them tightening up.
-function _get(url, ref, xhr) {
-  var h = { 'User-Agent': UA, 'Referer': ref || SITE + '/' };
-  if (xhr) h['X-Requested-With'] = 'XMLHttpRequest';
-  return fetch(url, { headers: h })
-    .then(function (r) { return r.body || ''; })
-    .catch(function () { return ''; });
-}
-// Both ajax routes answer { status, html } — the payload is an HTML string.
-function _ajax(path, ref) {
-  return _get(API + path, ref, true).then(function (b) {
-    var j; try { j = JSON.parse(b || 'null'); } catch (e) { j = null; }
-    return (j && typeof j.html === 'string') ? j.html : '';
-  });
-}
-function _b64(s) {
-  try {
-    var b = base64ToBytes(String(s || '')), o = '';
-    for (var i = 0; i < b.length; i++) o += String.fromCharCode(b[i]);
-    return o;
-  } catch (e) { return ''; }
-}
-function _text(s) { return htmlText(String(s || '').replace(/<[^>]*>/g, '')).replace(/^\s+|\s+$/g, ''); }
-function _year(s) { var m = String(s || '').match(/(19|20)\d{2}/); return m ? m[0] : null; }
-// Slug = the last path segment, with or without the /watch/ prefix, and always
-// ending in the anime id (…-86). Genre/studio links have no trailing id, so
-// they can't be mistaken for a title.
-function _slug(chunk) {
-  var m = String(chunk || '').match(/href="[^"]*\/(?:watch\/)?([a-z0-9][a-z0-9-]*-\d+)(?:\?[^"]*)?"/i);
-  return m ? m[1] : null;
-}
-function _animeId(slug) { var m = String(slug || '').match(/-(\d+)$/); return m ? m[1] : null; }
-// Sub/dub badge counts. The <i> icon inside the badge carries a class with a
-// digit in it ("mr-1"), so the tags have to go before reading the number.
-function _tick(chunk, name) {
-  var m = String(chunk || '').match(new RegExp('tick-' + name + '"[^>]*>([\\s\\S]*?)<\\/div>'));
-  if (!m) return 0;
-  var n = m[1].replace(/<[^>]*>/g, '').match(/\d+/);
-  return n ? parseInt(n[0], 10) : 0;
-}
-
-// ── Cards ───────────────────────────────────────────────────────────────────
-// The three card shapes on the site (grid flw-item, home spotlight deslide-item,
-// trending item) differ in layout but all carry a film-poster-img <img> whose
-// alt is the title, plus a slug link, so one parser covers the lot. The poster
-// is what tells a card apart from the site furniture that also sits in a
-// `class="item"` (the az-list, the login menu).
-function _cards(seg) {
+function rawCollectAliases(ctx) {
   var out = [], seen = {};
-  // Splitting on the card containers alone leaves the last card running to the
-  // end of whatever was passed in, so it reads its badges off the sidebar or
-  // the footer — end the run at the enclosing section too.
-  var chunks = String(seg || '').split(/class="(?:flw-item|deslide-item|item)[\s"]|<\/section|<footer/);
-  for (var i = 1; i < chunks.length; i++) {
-    var c = chunks[i];
-    var img = (c.match(/<img\b[^>]*film-poster-img[^>]*>/i) || [])[0];
-    var slug = _slug(c);
-    if (!img || !slug || seen[slug]) continue;
-    var title = (img.match(/alt="([^"]+?)(?:\s+Poster)?"/i) || [])[1]
-      || (c.match(/title="([^"]+)"/) || [])[1];
-    if (!title) continue;
-    seen[slug] = 1;
-    out.push({ id: slug, title: _text(title), englishTitle: _text(title),
-      cover: (img.match(/src="([^"]+)"/i) || [])[1] || null,
-      url: slug, type: 'anime', sourceId: SOURCE_ID,
-      subCount: _tick(c, 'sub'), dubCount: _tick(c, 'dub') });
+  function add(value) {
+    if (typeof value === 'string') {
+      var s = value.trim(), k = rawNormTitle(s);
+      if (k && !seen[k]) { seen[k] = true; out.push(s); }
+    } else if (Array.isArray(value)) value.forEach(add);
+    else if (value && typeof value === 'object') {
+      ['english','romaji','native','title','name','value','main'].forEach(function(k) { if (Object.prototype.hasOwnProperty.call(value,k)) add(value[k]); });
+      Object.keys(value).forEach(function(k) { if (!['english','romaji','native','title','name','value','main'].includes(k)) add(value[k]); });
+    }
   }
-  return out;
+  add(ctx.title); add(ctx.name); add(ctx.originalTitle); add(ctx.englishTitle); add(ctx.romajiTitle); add(ctx.nativeTitle);
+  add(ctx.titles); add(ctx.aliases); add(ctx.synonyms); add(ctx.titleAliases); add(ctx.alternativeTitles);
+  return out.slice(0, 32);
 }
-
-// ── Search ──────────────────────────────────────────────────────────────────
-// One page of results, no pagination links in the markup — page 2+ is empty
-// rather than a repeat of page 1.
-function search(query, page, opts) {
-  var q = String(query || '').trim();
-  if (q.length < 1 || (page && page > 1)) return Promise.resolve([]);
-  return _get(SITE + '/search?keyword=' + encodeURIComponent(q), SITE + '/')
-    .then(function (html) {
-      // Results only: the page's Top 10 sidebar is built from the same card
-      // markup and would otherwise ride along as matches.
-      var i = html.indexOf('film_list-wrap');
-      if (i < 0) return [];
-      var j = html.indexOf('</section', i);
-      return _cards(html.substring(i, j < 0 ? html.length : j));
-    })
-    .catch(function () { return []; });
-}
-
-// ── Home ────────────────────────────────────────────────────────────────────
-// Sections are marked by their <h2 class="cat-heading">; slice each from its
-// heading to the next one. The spotlight carousel sits above the first heading.
-function getHome(opts) {
-  var want = { 'Trending': 1, 'Latest Episode': 1, 'New On HiAnime': 1, 'Top Upcoming': 1 };
-  return _get(SITE + '/home', SITE + '/').then(function (html) {
-    var marks = [], re = /<h2 class="cat-heading[^"]*">\s*([^<]+?)\s*<\/h2>/g, m;
-    while ((m = re.exec(html)) !== null) marks.push({ name: m[1], at: m.index });
-    var rows = [];
-    var spot = _cards(marks.length ? html.substring(0, marks[0].at) : '');
-    if (spot.length) rows.push({ title: 'Spotlight', items: spot });
-    for (var i = 0; i < marks.length; i++) {
-      if (!want[marks[i].name]) continue;
-      var end = (i + 1 < marks.length) ? marks[i + 1].at : html.length;
-      var items = _cards(html.substring(marks[i].at, end));
-      if (items.length) rows.push({ title: marks[i].name, items: items });
-    }
-    return rows;
-  }).catch(function () { return []; });
-}
-
-// ── Detail + episodes ───────────────────────────────────────────────────────
-function _info(html, label) {
-  var m = String(html).match(new RegExp('item-head">' + label
-    + ':<\\/span>\\s*<span class="name">([\\s\\S]*?)<\\/span>'));
-  return m ? _text(m[1]) : null;
-}
-// Anchor texts out of one sidebar row. Bounded to that row's block: the page
-// also carries an all-genres widget and a promo blurb that links studios, and
-// scanning the whole document picks those up as the title's own.
-function _infoList(html, label, cap) {
-  var block = String(html).match(new RegExp('item-head">' + label
-    + ':<\\/span>([\\s\\S]*?)<\\/div>'));
-  if (!block) return [];
-  var out = [], seen = {}, m, re = /<a\b[^>]*>\s*([^<]+?)\s*</g;
-  while ((m = re.exec(block[1])) !== null && out.length < cap) {
-    var t = _text(m[1]);
-    if (t && !seen[t]) { seen[t] = 1; out.push(t); }
+function rawMappedId(ctx, providerId, providerName) {
+  var maps = ctx.providerMappings || {};
+  var value = maps[providerId] || maps[providerName] ||
+    (ctx.providerIds && ctx.providerIds[providerId]) || ctx[providerId + 'Slug'] || ctx[providerId + 'Id'];
+  if (!value && ctx.provider === providerId) value = ctx.providerMediaId;
+  if (value && typeof value === 'object') value = value.slug || value.id || value.url || value.value || '';
+  if (typeof value !== 'string' && typeof value !== 'number') return '';
+  value = String(value).trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) {
+    try { var u = new URL(value); value = u.pathname.replace(/\/+$/,'').split('/').pop() || ''; } catch (_) {}
   }
-  return out;
+  return value.replace(/\/+$/,'').trim();
 }
-
-// The episode list gives no per-episode sub/dub flags — that only comes from the
-// server list — so the url carries the category the player asked for, then the
-// episode id and number. Category leads because the player's Sub/Dub toggle
-// rewrites that first segment in place.
-function _epUrl(cat, epId, num) { return 'hianime://' + cat + '/' + epId + '/' + num; }
-
-// Episode thumbnails (Kitsu, keyed by MAL id). The site exposes no per-episode
-// image, so without this the app falls back to the series poster. Kitsu covers
-// older anime too and is reachable where TMDB is ISP-blocked. Best-effort: any
-// failure just leaves the poster fallback.
-//
-// It does NOT get to be slow, though. getEpisodes() runs on the playback path,
-// so time spent here comes out of the app's per-source budget — see below.
-// Returns { episodeNumber: thumbnailUrl }.
-function _kitsuStills(malId, epCount) {
-  if (!malId) return Promise.resolve({});
-  var H = { 'Accept': 'application/vnd.api+json', 'User-Agent': UA };
-  var mapUrl = 'https://kitsu.io/api/edge/mappings?filter%5BexternalSite%5D=myanimelist/anime'
-    + '&filter%5BexternalId%5D=' + encodeURIComponent(malId) + '&include=item';
-  return fetch(mapUrl, { headers: H, timeoutMs: 8000 }).then(function (r) {
-    var j; try { j = JSON.parse(r.body || 'null'); } catch (e) { return {}; }
-    var inc = (j && j.included) || [];
-    var kid = null;
-    for (var i = 0; i < inc.length; i++) {
-      if (inc[i] && inc[i].type === 'anime') { kid = inc[i].id; break; }
-    }
-    if (!kid) return {};
-    // Pages are independent and the site already told us how many episodes
-    // there are, so ask for them at once instead of walking them.
-    //
-    // Walking cost nine round trips back to back — about five seconds on One
-    // Piece. getEpisodes() is on the playback path, so that alone spent most
-    // of the app's per-source budget before a stream was ever requested: the
-    // source got dropped as too slow and then benched for ten minutes, which
-    // looks exactly like a dead source. These are episode thumbnails.
-    var pages = Math.min(9, Math.max(1, Math.ceil((epCount || 20) / 20)));
-    var map = {};
-    function take(res) {
-      var eps = (res && res.data) || [];
-      for (var k = 0; k < eps.length; k++) {
-        var at = eps[k].attributes || {};
-        var th = at.thumbnail && at.thumbnail.original;
-        if (at.number != null && th) map[at.number] = th;
-      }
-    }
-    function fetchPage(i) {
-      return fetch('https://kitsu.io/api/edge/anime/' + kid +
-        '/episodes?page%5Blimit%5D=20&page%5Boffset%5D=' + (i * 20),
-        { headers: H, timeoutMs: 8000 })
-        .then(function (r2) {
-          try { return JSON.parse(r2.body || 'null'); } catch (e) { return null; }
-        })
-        .catch(function () { return null; });
-    }
-    // Three at a time. All nine at once is quicker still, but Kitsu rate-limits
-    // the burst and silently drops a third of the thumbnails; three keeps every
-    // page and is already a fraction of a second.
-    function wave(start) {
-      if (start >= pages) return Promise.resolve(map);
-      var batch = [];
-      for (var i = start; i < Math.min(start + 3, pages); i++) batch.push(fetchPage(i));
-      return Promise.all(batch).then(function (res) {
-        for (var j = 0; j < res.length; j++) take(res[j]);
-        return wave(start + 3);
-      });
-    }
-    return wave(0).catch(function () { return map; });
-  }).catch(function () { return {}; });
+function rawTitleMatches(row, aliases) {
+  var names = [];
+  if (row) {
+    ['title','titleEn','title_en','englishTitle','english_title','name','alias','link','slug'].forEach(function(k) {
+      if (typeof row[k] === 'string') names.push(row[k]);
+    });
+    if (Array.isArray(row.matchTitles)) names = names.concat(row.matchTitles);
+    if (row.titles && typeof row.titles === 'object') names = names.concat(Object.keys(row.titles).map(function(k){return row.titles[k];}));
+    if (row.alternativeTitle && typeof row.alternativeTitle === 'object') names = names.concat(Object.keys(row.alternativeTitle).map(function(k){return row.alternativeTitle[k];}));
+  }
+  var normNames = names.map(rawNormTitle).filter(Boolean);
+  return aliases.some(function(a) { var n = rawNormTitle(a); return n && normNames.includes(n); });
 }
-
-// No MAL id anywhere in the page markup, but the Zoko server's embed url is
-// built as /stream/mal/<malId>/<ep>/, so one server list for the first episode
-// hands it over. Drives tracker sync and the Kitsu stills above; best-effort,
-// a title without that server just gets a null id.
-function _malFromServers(epId, ref) {
-  return _ajax('episode/servers?episodeId=' + encodeURIComponent(epId), ref).then(function (html) {
-    var m, re = /data-hash="([^"]+)"/g;
-    while ((m = re.exec(html)) !== null) {
-      var hit = _b64(m[1]).match(/\/mal\/(\d+)\//);
-      if (hit) return parseInt(hit[1], 10);
+async function rawSelectAnime(ctx, providerId, providerName, searchForAlias, fetchAnimeById) {
+  var aliases = rawCollectAliases(ctx), mapped = rawMappedId(ctx, providerId, providerName);
+  if (mapped) {
+    var mappedAnime = await fetchAnimeById(mapped);
+    if (!mappedAnime) return null;
+    if (aliases.length && mappedAnime.matchTitles && mappedAnime.matchTitles.length && !rawTitleMatches(mappedAnime, aliases)) return null;
+    return mappedAnime;
+  }
+  if (!aliases.length) return null;
+  var matches = {};
+  for (var i = 0; i < aliases.length; i++) {
+    var rows;
+    try { rows = await searchForAlias(aliases[i]); } catch (_) { continue; }
+    if (!Array.isArray(rows)) continue;
+    for (var j = 0; j < rows.length; j++) {
+      var row = rows[j];
+      var id = row && (row.id != null ? String(row.id) : row.slug != null ? String(row.slug) : '');
+      if (!id || !rawTitleMatches(row, [aliases[i]])) continue;
+      matches[id] = row;
     }
-    return null;
-  }).catch(function () { return null; });
-}
-
-// Opening a show and then pressing play asks for the same detail twice: once
-// to draw the episode list, once inside getEpisodes() on the playback path.
-// The second pass refetched everything — the watch page, the episode list
-// (~1MB on a long-running show) and the whole Kitsu pass — which on a TV box
-// was enough on its own to blow the app's per-source budget and get the source
-// benched as dead. Five minutes is far shorter than the gap between episodes.
-var _detailCache = {};
-var _DETAIL_TTL = 300000;
-
-function getDetail(url, opts) {
-  var key = String(url) + '|' + _mode(opts);
-  var hit = _detailCache[key];
-  var now = Date.now();
-  if (hit && (now - hit.at) < _DETAIL_TTL) return Promise.resolve(hit.value);
-  return _fetchDetail(url, opts).then(function (d) {
-    // Only a detail that actually carries episodes is worth keeping — caching
-    // a failed parse would pin the failure for the whole window.
-    if (d && d.episodes && d.episodes.length) {
-      _detailCache[key] = { at: Date.now(), value: d };
-    }
-    return d;
+  }
+  var ids = Object.keys(matches);
+  if (ids.length !== 1) return null;
+  var selected = await fetchAnimeById(ids[0], matches[ids[0]]);
+  if (!selected) return null;
+  var searchRow = matches[ids[0]];
+  if (!rawTitleMatches(selected, aliases) && !rawTitleMatches(searchRow, aliases)) return null;
+  // Retain provider-supplied episode counts, IDs and artwork from the exact search result.
+  ['subEpisodes','dubEpisodes','episodeCount','coverUrl','year','base'].forEach(function(k) {
+    if ((selected[k] == null || selected[k] === '') && searchRow[k] != null) selected[k] = searchRow[k];
   });
+  return selected;
 }
-
-function _fetchDetail(url, opts) {
-  var slug = String(url);
-  var cat = _mode(opts);
-  var watchRef = SITE + '/watch/' + slug;
-  return _get(SITE + '/' + encodeURIComponent(slug), SITE + '/').then(function (html) {
-    var stats = (html.match(/class="film-stats"([\s\S]{0,1500})/) || [])[1] || '';
-    var title = _text((html.match(/<h2[^>]*class="[^"]*film-name[^"]*"[^>]*>([\s\S]*?)<\/h2>/) || [])[1]) || slug;
-    var base = {
-      id: slug, title: title, englishTitle: title, url: slug,
-      cover: (html.match(/class="anisc-poster"[\s\S]{0,400}?<img[^>]+src="([^"]+)"/) || [])[1] || null,
-      description: _text((html.match(/class="film-description[^"]*"[\s\S]{0,200}?<div class="text">([\s\S]*?)<\/div>/) || [])[1]),
-      status: _info(html, 'Status') || 'unknown',
-      genres: _infoList(html, 'Genres', 8), studios: _infoList(html, 'Studios', 4),
-      type: 'anime', sourceId: SOURCE_ID, episodes: [],
-      year: _year(_info(html, 'Aired')), malId: null,
-      subCount: _tick(stats, 'sub'), dubCount: _tick(stats, 'dub')
+function rawEnsureAnimeRequest(ctx, anilistId, episode) {
+  if (ctx.anilistId == null || String(ctx.anilistId).trim() === '') ctx.anilistId = String(anilistId == null ? '' : anilistId).trim();
+  if (ctx.episodeNumber == null && episode != null) ctx.episodeNumber = Number(episode);
+  return ctx;
+}
+function rawEpisodeNumber(ctx) {
+  var n = Number(ctx.episodeNumber != null ? ctx.episodeNumber : (ctx.episode != null ? ctx.episode : ctx.seasonEpisode));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+function rawSameEpisode(a, b) {
+  var x = Number(a), y = Number(b);
+  return Number.isFinite(x) && Number.isFinite(y) && x === y;
+}
+function rawAbsolute(base, ref) {
+  if (!ref) return '';
+  var s = String(ref).replace(/\\\//g, '/').replace(/&amp;/g, '&');
+  try { return new URL(s, base).href; } catch (_) { return /^https:\/\//i.test(s) ? s : ''; }
+}
+function rawIsHttps(url) { return typeof url === 'string' && /^https:\/\/[^\s]+$/i.test(url); }
+function rawChallenge(response, body, url) {
+  var cf = response && response.headers && typeof response.headers.get === 'function' ? response.headers.get('cf-mitigated') : '';
+  if ((response && (response.status === 403 || response.status === 503)) &&
+      (String(cf).toLowerCase() === 'challenge' || /<title>\s*just a moment|cf-chl-|challenge-platform/i.test(String(body || '').slice(0, 65536)))) {
+    var e = new Error('Cloudflare verification is required; complete it through a normal user-visible browser flow: ' + url);
+    e.code = 'RAW_USER_ACTION_REQUIRED';
+    throw e;
+  }
+}
+async function rawRequestText(url, options) {
+  options = options || {};
+  if (!/^https:\/\//i.test(String(url))) throw new Error('Only HTTPS provider requests are allowed: ' + url);
+  var headers = Object.assign({ 'User-Agent': RAW_UA, 'Accept-Language': 'en-US,en;q=0.9' }, options.headers || {});
+  var response;
+  try {
+    response = await fetch(url, { method: options.method || 'GET', headers: headers, body: options.body, redirect: options.redirect || 'follow' });
+  } catch (networkError) {
+    networkError.rawRetryable = true;
+    throw networkError;
+  }
+  var body = typeof response.body === 'string' ? response.body : await response.text();
+  rawChallenge(response, body, url);
+  if (!response.ok) {
+    var error = new Error('HTTP ' + response.status + ' from ' + url);
+    error.statusCode = Number(response.status);
+    error.rawRetryable = Number(response.status) >= 500;
+    throw error;
+  }
+  return body;
+}
+async function rawRequestJson(url, options) {
+  var text = await rawRequestText(url, options);
+  try { return JSON.parse(text); } catch (e) { throw new Error('Unexpected JSON response from ' + url + ': ' + e.message); }
+}
+function rawProviderBases(ctx, providerId, defaultBase, baseField) {
+  var mirrors = ctx.providerMirrors && ctx.providerMirrors[providerId];
+  if (typeof mirrors === 'string') mirrors = [mirrors];
+  if (!Array.isArray(mirrors) || !mirrors.length) mirrors = ctx[providerId + 'BaseUrls'];
+  if (typeof mirrors === 'string') mirrors = [mirrors];
+  if (!Array.isArray(mirrors) || !mirrors.length) mirrors = [ctx[baseField || providerId + 'BaseUrl'] || defaultBase];
+  var out = [], seen = {};
+  mirrors.forEach(function(v) {
+    var base = String(v || '').replace(/\/+$/,'').trim();
+    if (!/^https:\/\//i.test(base) || seen[base]) return;
+    seen[base] = true; out.push(base);
+  });
+  return out.length ? out : [String(defaultBase).replace(/\/+$/,'')];
+}
+function rawIsMirrorRetryable(error) {
+  return !!(error && (error.rawRetryable === true || (error.code !== 'RAW_USER_ACTION_REQUIRED' && error.statusCode >= 500)));
+}
+async function rawWithMirrors(bases, action) {
+  var list = Array.isArray(bases) && bases.length ? bases : [];
+  var last = null;
+  for (var i = 0; i < list.length; i++) {
+    try { return await action(list[i]); }
+    catch (error) { last = error; if (!rawIsMirrorRetryable(error)) throw error; }
+  }
+  if (last) throw last;
+  throw new Error('No HTTPS provider mirror configured');
+}
+function rawParseHlsMaster(text, masterUrl) {
+  var lines = String(text || '').split(/\r?\n/).map(function(x){return x.trim();});
+  var variants = [], audio = null;
+  for (var i=0;i<lines.length;i++) {
+    var line=lines[i];
+    if (line.indexOf('#EXT-X-STREAM-INF')===0) {
+      var hm=/RESOLUTION=\d+x(\d+)/i.exec(line), h=hm?parseInt(hm[1],10):null;
+      var j=i+1; while(j<lines.length && (!lines[j] || lines[j].charAt(0)==='#')) j++;
+      if(j<lines.length) variants.push({quality:h,url:rawAbsolute(masterUrl,lines[j])});
+      i=j;
+    } else if (!audio && line.indexOf('#EXT-X-MEDIA:TYPE=AUDIO')===0 && /DEFAULT=YES/i.test(line)) {
+      var am=/URI="([^"]*)"/i.exec(line); if(am) audio=rawAbsolute(masterUrl,am[1]);
+    }
+  }
+  variants.sort(function(a,b){return (b.quality||-1)-(a.quality||-1);});
+  return {variants:variants,audio:audio};
+}
+function rawCanonicalQuality(value) {
+  var s=String(value==null?'':value).toLowerCase();
+  if(s==='auto') return 'Auto';
+  var m=/^(\d{3,4})p?$/.exec(s); if(!m) return 'Auto';
+  var q=m[1]+'p'; return RAW_ALLOWED_QUALITIES[q]?q:'Auto';
+}
+function rawStreamType(url, explicit) {
+  var t=String(explicit||'').toLowerCase(), u=String(url||'').toLowerCase().split(/[?#]/)[0];
+  if(t==='hls'||t==='m3u8'||u.endsWith('.m3u8')) return 'm3u8';
+  if(t==='mpd'||t==='dash'||u.endsWith('.mpd')) return 'mpd';
+  if(t==='mkv'||u.endsWith('.mkv')) return 'mkv';
+  if(t==='mp4'||u.endsWith('.mp4')||u.endsWith('.webm')||u.endsWith('.m4v')) return 'mp4';
+  return '';
+}
+function rawNormalizeSubtitles(items) {
+  var out=[], seen={};
+  (Array.isArray(items)?items:[]).forEach(function(t){
+    if(!t || !rawIsHttps(t.url)) return;
+    var lang=String(t.lang||t.language||t.label||'und').trim();
+    var fmt=String(t.format||String(t.url).split(/[?#]/)[0].split('.').pop()||'vtt').toLowerCase();
+    var key=t.url+'|'+lang; if(seen[key]) return; seen[key]=1;
+    out.push({url:t.url,lang:lang,format:fmt});
+  });
+  return out;
+}
+function rawMakeCandidates(ctx, sources, displayName, episode, title) {
+  var anilistId=String(ctx.anilistId||'').trim(), ep=rawEpisodeNumber(ctx);
+  if(!/^\d+$/.test(anilistId) || !ep || Number(episode)!==ep) return [];
+  var out=[], seen={};
+  (Array.isArray(sources)?sources:[]).forEach(function(s){
+    if(!s || !rawIsHttps(s.url)) return;
+    var type=rawStreamType(s.url,s.type); if(!type) return;
+    var headers={}; if(s.headers && typeof s.headers==='object') Object.keys(s.headers).forEach(function(k){if(typeof s.headers[k]==='string') headers[k]=s.headers[k];});
+    var subtitles=rawNormalizeSubtitles(s.subtitles);
+    var q=rawCanonicalQuality(s.quality);
+    var key=s.url+'|'+type+'|'+q+'|'+JSON.stringify(headers)+'|'+JSON.stringify(subtitles); if(seen[key]) return; seen[key]=1;
+    var candidate={
+      name:String(s.name||displayName),
+      title:String(s.title||title||displayName+' - Episode '+episode),
+      url:s.url,
+      quality:q,
+      type:type,
+      provider:PROVIDER_ID,
+      headers:headers,
+      subtitles:subtitles,
+      anilistId:anilistId,
+      episodeNumber:ep
     };
-    var animeId = (html.match(/data-animeid="(\d+)"/) || [])[1] || _animeId(slug);
-    if (!animeId) return base;
-    return _ajax('episode/list/' + animeId, watchRef).then(function (lhtml) {
-      // The list ships every episode at once — the EPS: 001-100 dropdown only
-      // pages what's already there — so long runs need no extra requests.
-      var out = [], first = null, re = /<a\b([^>]*\bep-item\b[^>]*)>/g, m;
-      while ((m = re.exec(lhtml)) !== null) {
-        var attrs = m[1];
-        var epId = (attrs.match(/data-id="(\d+)"/) || [])[1];
-        if (!epId) continue;
-        if (!first) first = epId;
-        var n = parseInt((attrs.match(/data-number="(\d+)"/) || [])[1] || (out.length + 1), 10);
-        var t = (attrs.match(/title="([^"]*)"/) || [])[1];
-        out.push({ id: cat + ':' + n, number: n,
-          title: t ? _text(t) : ('Episode ' + n), url: _epUrl(cat, epId, n) });
-      }
-      base.episodes = out;
-      if (!out.length) return base;
-      return _malFromServers(first, watchRef).then(function (mal) {
-        base.malId = mal;
-        return _kitsuStills(mal, out.length).then(function (stills) {
-          for (var k = 0; k < out.length; k++) {
-            var still = stills && stills[out[k].number];
-            if (still) out[k].thumbnail = still;
-          }
-          return base;
-        }).catch(function () { return base; });
-      }).catch(function () { return base; });
-    }).catch(function () { return base; });
+    if (typeof s.language === 'string' && s.language.trim()) candidate.language=s.language.trim();
+    out.push(candidate);
   });
-}
-
-function getEpisodes(url, opts) { return getDetail(url, opts).then(function (d) { return d.episodes; }); }
-
-// ── Streams: server list → embed → getSources ───────────────────────────────
-function _parseServers(html) {
-  var out = [], m;
-  var re = /data-type="(\w+)"[\s\S]{0,200}?data-server-name="([^"]+)"[\s\S]{0,200}?data-hash="([^"]+)"/g;
-  while ((m = re.exec(html)) !== null) {
-    var url = _b64(m[3]);
-    if (url) out.push({ type: m[1], name: m[2], url: url });
-  }
   return out;
 }
-// VidPlay first (one request cheaper than Zoko, and a stable CDN), Zoko next.
-// The MegaPlay-backed names trail them: they answer, but only with `enc`, so
-// they cost two requests to learn nothing. Left in rather than dropped — if
-// MegaPlay ever serves a plain file again this ordering still works.
-function _srvRank(name) {
-  var n = String(name || '').toLowerCase();
-  if (n.indexOf('vidplay') > -1) return 0;
-  if (n.indexOf('zoko') > -1) return 1;
-  if (n.indexOf('vidstream') > -1) return 2;
-  if (n.indexOf('hd') > -1) return 3;
-  return 5;
+function rawIsDub(ctx, langHint) {
+  var v=String(ctx.preferredAudio||ctx.audioPreference||ctx.translationMode||langHint||'').toLowerCase();
+  return /^(dub|dublado|english|en|eng|pl|polish)$/i.test(v);
 }
-
-function getVideoSources(episodeUrl) {
-  var parts = String(episodeUrl).replace('hianime://', '').split('/');
-  var cat = (parts[0] === 'dub') ? 'dub' : 'sub';
-  var epId = parts[1] || '';
-  // Anything else is a url from the old API-backed chain, whose player links
-  // died with that host — nothing to resolve, so say so instead of guessing.
-  if (!/^\d+$/.test(epId)) return Promise.reject(new Error('HiAnime: no episode id'));
-
-  return _ajax('episode/servers?episodeId=' + encodeURIComponent(epId), SITE + '/watch/')
-    .then(function (html) {
-      var servers = _parseServers(html), want = [];
-      for (var i = 0; i < servers.length; i++) {
-        var t = servers[i].type;
-        // hsub is the same audio as sub with hardcoded signs, so it stands in.
-        var ok = (cat === 'dub') ? (t === 'dub') : (t === 'sub' || t === 'hsub');
-        if (ok) want.push(servers[i]);
-      }
-      // No fallback to the other cut: the file a host hands back is only ever
-      // labelled by what we asked for, so standing in a sub pack for a missing
-      // dub would play Japanese audio under a Dub badge.
-      want.sort(function (a, b) { return _srvRank(a.name) - _srvRank(b.name); });
-      return _tryServers(want, 0, cat);
-    });
+function rawCleanText(value) { return String(value||'').replace(/\s+/g,' ').trim(); }
+function rawEncodePathSegment(value) { return encodeURIComponent(String(value)); }
+async function rawSleep(ms) {
+  return new Promise(function(resolve){ setTimeout(resolve, Math.max(0,Math.min(60000,ms))); });
 }
-
-function _tryServers(list, i, cat) {
-  if (i >= list.length) return Promise.reject(new Error('HiAnime: no playable server'));
-  var url = list[i].url;
-  var next = function () { return _tryServers(list, i + 1, cat); };
-  if (ZOKO_RE.test(url)) return _extractZoko(url, cat).catch(next);
-  if (!PLAYER_RE.test(url)) return next();
-  return _extractPlayer(url, cat).catch(next);
+var PROVIDER_ID='hianime';
+var PROVIDER_NAME='HiAnime';
+var DEFAULT_BASE='https://hianime.at';
+var HIANIME_EMBED_KEY='otaku-embed-v1';
+var HIANIME_SERVER_NAME='ZokoAnime';
+function hianimeBases(ctx){return rawProviderBases(ctx,PROVIDER_ID,DEFAULT_BASE,'hianimeBaseUrl');}
+function hianimeHtmlPayload(body){
+  var t=String(body||'').trimStart();
+  if(t.charAt(0)==='{'){try{var j=JSON.parse(t);if(typeof j.html==='string')return j.html;}catch(_){}}
+  return String(body||'').replace(/\\/g,'');
 }
-
-// Zoko ships the player config as base64 of the JSON XOR'd with a fixed key
-// (its own core/obfuscate.js does exactly this, in reverse). One GET, no
-// sources endpoint, no decryption key to chase.
-function _zokoConfig(html) {
-  var blob = (String(html || '').match(/window\.__P\s*=\s*"([^"]+)"/) || [])[1];
-  if (!blob) return null;
-  var bytes = base64ToBytes(blob), out = [];
-  for (var i = 0; i < bytes.length; i++) {
-    out.push(bytes[i] ^ ZOKO_KEY.charCodeAt(i % ZOKO_KEY.length));
+function hianimeSlugNumeric(slug){var m=/(\d+)$/.exec(String(slug||''));return m?m[1]:'';}
+function hianimeSearchPageRows(html,base){
+  var $=cheerio.load(html),rows=[],seen={};
+  var details=$('div.film-detail');
+  for(var i=0;i<details.length;i++){
+    var detail=details.eq(i),a=detail.find('h3.film-name a').first();
+    var href=String(a.attr('href')||'').split('?')[0].replace(/\/+$/,'');
+    var id=href.split('/').pop()||'',title=String(a.attr('title')||a.text()||'').trim();
+    if(!id||!title||seen[id])continue; seen[id]=1;
+    var poster=$('.film-poster img').eq(i),cover=poster.attr('data-src')||poster.attr('src')||'';
+    if(/^data:/i.test(cover))cover='';
+    function tick(sel){var x=$(sel).eq(i).text().replace(/[^0-9]/g,'');return x?Number(x):null;}
+    rows.push({id:id,title:title,matchTitles:[title],coverUrl:rawAbsolute(base,cover),subEpisodes:tick('.tick-sub'),dubEpisodes:tick('.tick-dub'),base:base});
   }
-  try { return JSON.parse(_utf8(out)); } catch (e) { return null; }
+  return rows;
 }
-
-// The blob is UTF-8, and subtitle labels are the part that isn't ASCII. Decoded
-// by hand rather than through escape/unescape, which are Annex B and not worth
-// betting a source on.
-function _utf8(b) {
-  var s = '', i = 0;
-  while (i < b.length) {
-    var c = b[i++];
-    if (c < 0x80) { s += String.fromCharCode(c); continue; }
-    if (c < 0xE0) { s += String.fromCharCode(((c & 0x1F) << 6) | (b[i++] & 0x3F)); continue; }
-    if (c < 0xF0) {
-      s += String.fromCharCode(((c & 0x0F) << 12) | ((b[i++] & 0x3F) << 6) | (b[i++] & 0x3F));
-      continue;
-    }
-    var cp = (((c & 0x07) << 18) | ((b[i++] & 0x3F) << 12)
-      | ((b[i++] & 0x3F) << 6) | (b[i++] & 0x3F)) - 0x10000;
-    s += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 0x3FF));
-  }
-  return s;
-}
-
-function _extractZoko(embed, cat) {
-  var base = (embed.match(/^(https?:\/\/[^/]+)/) || [])[1] || 'https://zokoanime.video';
-  return _get(embed, SITE + '/').then(function (html) {
-    var cfg = _zokoConfig(html);
-    var file = cfg && cfg.src;
-    if (!file) throw new Error('HiAnime: no Zoko stream');
-    var subs = [], tracks = cfg.subtitles || [];
-    for (var i = 0; i < tracks.length; i++) {
-      var t = tracks[i];
-      if (!t || !t.src) continue;
-      subs.push({ url: t.src, lang: t.lang || 'Sub', label: t.label || t.lang || 'Sub',
-        format: /\.srt(\?|$)/i.test(t.src) ? 'srt' : 'vtt', 'default': !!t['default'] });
-    }
-    // The CDN hands these out per embed fetch and stops answering a while after,
-    // so they are resolved at play time and never cached.
-    return _streams(file, { 'User-Agent': UA, 'Referer': base + '/', 'Origin': base },
-      cat, subs);
+async function hianimeSearch(query,ctx){
+  return rawWithMirrors(hianimeBases(ctx),async function(base){
+    var url=base+'/search?keyword='+encodeURIComponent(String(query).trim()).replace(/%20/g,'+');
+    var page=await rawRequestText(url,{headers:{'User-Agent':RAW_UA,'Referer':base+'/','Accept-Language':'en-US,en;q=0.9'}});
+    if(/<title>\s*Just a moment/i.test(page))throw new Error('HiAnime Cloudflare verification required');
+    return hianimeSearchPageRows(page,base);
   });
 }
-
-// The cut (sub/hsub/dub) the embed url was issued for. Sources are keyed by
-// the embed's data-id, and that id is SHARED across the three cuts — the audio
-// comes from `type` alone — so a dub embed asked without it answers with the
-// sub stream.
-function _cutOf(embed) {
-  return (String(embed || '').match(/\/(sub|hsub|dub)\/?(?:[?#]|$)/i) || [])[1] || null;
+async function hianimeAnimeById(id,ctx,row){
+  var bases=row&&row.base?[row.base].concat(hianimeBases(ctx).filter(function(x){return x!==row.base;})):hianimeBases(ctx),last=null;
+  for(var i=0;i<bases.length;i++){
+    var base=bases[i];
+    for(var path of ['/'+encodeURIComponent(id),'/watch/'+encodeURIComponent(id)]){
+      try{
+        var html=await rawRequestText(base+path,{headers:{'User-Agent':RAW_UA,'Referer':base+'/','Accept-Language':'en-US,en;q=0.9'}});
+        var $=cheerio.load(html),title=String($('.film-name').first().text()||$('meta[property="og:title"]').attr('content')||row&&row.title||id).trim();
+        var synopsis=String($('.film-description .text').first().text()||$('meta[property="og:description"]').attr('content')||'').trim();
+        var cover=String($('.anisc-poster img').first().attr('src')||$('meta[property="og:image"]').attr('content')||row&&row.coverUrl||'');
+        return {id:id,title:title,matchTitles:[title].concat(row&&row.matchTitles||[]),raw:{base:base,html:html},synopsis:synopsis,coverUrl:cover,
+          subEpisodes:row&&row.subEpisodes,dubEpisodes:row&&row.dubEpisodes,base:base};
+      }catch(e){last=e;}
+    }
+  }
+  throw last||new Error('HiAnime details unavailable');
 }
-
-function _extractPlayer(embed, cat) {
-  var base = (embed.match(/^(https?:\/\/[^/]+)/) || [])[1] || 'https://vidtube.site';
-  var type = _cutOf(embed) || cat;
-  return _get(embed, SITE + '/').then(function (mhtml) {
-    var dataId = (mhtml.match(/data-id="(\d+)"/) || [])[1];
-    if (!dataId) throw new Error('HiAnime: no embed id');
-    return fetch(_sourcesUrl(base, dataId, type), {
-      headers: { 'User-Agent': UA, 'Referer': embed, 'X-Requested-With': 'XMLHttpRequest' }
-    }).then(function (r) {
-      var j; try { j = JSON.parse(r.body || 'null'); } catch (e) { throw new Error('HiAnime: bad getSources'); }
-      var s = j && j.sources;
-      // No sources.file → walk on to the next server.
-      var file = s ? (s.file || (s[0] && s[0].file)) : null;
-      if (!file) throw new Error('HiAnime: no stream file');
-      var subs = [], tracks = (j && j.tracks) || [];
-      for (var i = 0; i < tracks.length; i++) {
-        var t = tracks[i];
-        if (!t || !t.file) continue;
-        if (t.kind && t.kind !== 'captions' && t.kind !== 'subtitles') continue;
-        subs.push({ url: t.file, lang: t.label || 'Sub', label: t.label || 'Sub',
-          format: /\.srt(\?|$)/i.test(t.file) ? 'srt' : 'vtt', 'default': !!t['default'] });
-      }
-      return _streams(file, { 'User-Agent': UA, 'Referer': base + '/', 'Origin': base },
-        cat, subs);
-    });
-  });
+async function hianimeSelect(ctx){return rawSelectAnime(ctx,PROVIDER_ID,PROVIDER_NAME,function(q){return hianimeSearch(q,ctx);},function(id,row){return hianimeAnimeById(id,ctx,row);});}
+async function hianimeEpisodes(anime,mode,ctx){
+  var num=hianimeSlugNumeric(anime.id); if(!num)throw new Error('Unsupported HiAnime id (expected <slug>-<number>)');
+  var base=anime.raw.base||anime.base,body=await rawRequestText(base+'/api/theme/episode/list/'+num,{headers:{'User-Agent':RAW_UA,'Referer':base+'/','Accept':'application/json, */*'}});
+  var $=cheerio.load(hianimeHtmlPayload(body)),episodes=[];
+  $('.ep-item').each(function(i,el){var n=String($(el).attr('data-number')||'').trim(),id=String($(el).attr('data-id')||'').trim(),href=String($(el).attr('href')||'');if(n&&id)episodes.push({id:id,number:n,title:String($(el).attr('title')||''),href:href});});
+  var preferred=episodes.filter(function(e){return e.href.indexOf('/watch/'+anime.id+'?ep=')>=0;});
+  if(!preferred.length)preferred=episodes.filter(function(e){return e.href.indexOf('/watch/')>=0&&e.href.indexOf('?ep=')>=0;});
+  var seen={};episodes=preferred.filter(function(e){if(seen[e.id])return false;seen[e.id]=1;return true;}).sort(function(a,b){return (Number(a.number)||Infinity)-(Number(b.number)||Infinity);});
+  if(mode==='dub'&&anime.dubEpisodes>0)episodes=episodes.slice(0,anime.dubEpisodes);
+  return episodes;
 }
-
-// Shared by both extractors: wrap [file] as a stream list, and when it's an
-// adaptive master, expose each rendition too so the player gets a real quality
-// menu. "auto" stays first so adaptive switching is still the default.
-function _streams(file, hdrs, cat, subs) {
-  var mk = function (u, q) {
-    return { url: u, quality: q, container: /\.m3u8(\?|$)/i.test(u) ? 'hls' : 'mp4',
-      headers: hdrs, kind: cat, audioLang: cat === 'dub' ? 'en' : 'ja', subtitles: subs };
-  };
-  if (!/\.m3u8(\?|$)/i.test(file)) return Promise.resolve([mk(file, 'auto')]);
-  return fetch(file, { headers: { 'User-Agent': hdrs['User-Agent'], 'Referer': hdrs.Referer } })
-    .then(function (mr) {
-      var body = mr.body || '';
-      var dir = file.replace(/[^/]*(\?.*)?$/, '');
-      var vs = [], m, re = /#EXT-X-STREAM-INF:[^\n]*?RESOLUTION=\d+x(\d+)[^\n]*\r?\n([^\r\n#]+)/gi;
-      while ((m = re.exec(body)) !== null) {
-        var uri = String(m[2]).replace(/^\s+|\s+$/g, '');
-        if (!uri) continue;
-        vs.push({ h: parseInt(m[1], 10), url: /^https?:/i.test(uri) ? uri : (dir + uri) });
-      }
-      vs.sort(function (a, b) { return b.h - a.h; });
-      var out = [mk(file, 'auto')];
-      for (var k = 0; k < vs.length; k++) out.push(mk(vs[k].url, vs[k].h + 'p'));
-      return out;
-    }).catch(function () { return [mk(file, 'auto')]; });
+function hianimeBase64Bytes(s){var clean=String(s||'').trim().replace(/-/g,'+').replace(/_/g,'/').replace(/=+$/,'');while(clean.length%4)clean+='=';var bin=atob(clean),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return arr;}
+function hianimeDecodeBlob(blob,key){var b=hianimeBase64Bytes(blob),k=new TextEncoder().encode(key||HIANIME_EMBED_KEY),out=new Uint8Array(b.length);for(var i=0;i<b.length;i++)out[i]=b[i]^k[i%k.length];return new TextDecoder().decode(out);}
+function hianimeParseSkip(o){if(!o||typeof o!=='object')return null;var s=Number(o.start),e=Number(o.end);return Number.isFinite(s)&&Number.isFinite(e)&&e>s&&s>=0?{start:s,end:e}:null;}
+function hianimeParseConfig(text){
+  var o;try{o=JSON.parse(text);}catch(_){return null;}
+  var master=typeof o.src==='string'&&o.src.indexOf('.m3u8')>=0?o.src:null;
+  var subs=(Array.isArray(o.subtitles)?o.subtitles:[]).map(function(t){if(!t||!t.src)return null;return {url:String(t.src),lang:String(t.lang||t.label||'und'),label:String(t.label||t.lang||'Sub'),format:/\.srt(?:[?#]|$)/i.test(t.src)?'srt':'vtt',default:!!t.default};}).filter(Boolean).sort(function(a,b){return Number(b.default)-Number(a.default);});
+  var sprite=typeof o.sprite_vtt==='string'&&/^https:\/\//i.test(o.sprite_vtt.trim())?o.sprite_vtt.trim():null;
+  return {master:master,subtitles:subs,intro:hianimeParseSkip(o.skip&&o.skip.intro),outro:hianimeParseSkip(o.skip&&o.skip.outro),sprite:sprite};
 }
-
-
-/* RAW QuickJS adapter: AniList identity -> exact title/episode -> native candidates. */
-(function (root) {
-  var RAW_PROVIDER_ID = "hianime";
-  var RAW_PROVIDER_NAME = "HiAnime";
-
-  function rawNormalizeTitle(value) {
-    return String(value || "").toLowerCase()
-      .replace(/&amp;/g, "and")
-      .replace(/&/g, " and ")
-      .replace(/[^a-z0-9]+/g, " ")
-      .replace(/\s+/g, " ")
-      .replace(/^\s+|\s+$/g, "");
-  }
-
-  function rawTitleAliases(ctx) {
-    var out = [];
-    var seen = {};
-    function add(value) {
-      if (typeof value === "string") {
-        var clean = String(value).replace(/^\s+|\s+$/g, "");
-        var key = rawNormalizeTitle(clean);
-        if (key && !seen[key]) {
-          seen[key] = true;
-          out.push(clean);
-        }
-      } else if (Array.isArray(value)) {
-        for (var i = 0; i < value.length; i++) add(value[i]);
-      } else if (value && typeof value === "object") {
-        var preferred = ["english", "romaji", "native", "title", "name", "value"];
-        var used = {};
-        for (var j = 0; j < preferred.length; j++) {
-          if (Object.prototype.hasOwnProperty.call(value, preferred[j])) {
-            used[preferred[j]] = true;
-            add(value[preferred[j]]);
-          }
-        }
-        for (var k in value) if (!used[k]) add(value[k]);
-      }
-    }
-    add(ctx.title);
-    add(ctx.name);
-    add(ctx.englishTitle);
-    add(ctx.romajiTitle);
-    add(ctx.nativeTitle);
-    add(ctx.titles);
-    add(ctx.aliases);
-    add(ctx.titleAliases);
-    add(ctx.alternativeTitles);
-    return out.slice(0, 6);
-  }
-
-  function rawMappedSlug(ctx) {
-    var maps = ctx.providerMappings || {};
-    var value = maps[RAW_PROVIDER_ID] || maps[RAW_PROVIDER_NAME]
-      || (ctx.providerIds && ctx.providerIds[RAW_PROVIDER_ID])
-      || ctx[RAW_PROVIDER_ID + "Slug"] || ctx[RAW_PROVIDER_ID + "Id"];
-    if (value && typeof value === "object") {
-      value = value.slug || value.id || value.url || value.value || "";
-    }
-    if (typeof value !== "string" || !value) return "";
-    var slug = value.replace(/\/+$/g, "").split("/").pop();
-    try { slug = decodeURIComponent(slug); } catch (e) {}
-    return slug.replace(/^watch\//i, "");
-  }
-
-  function rawResolveExact(aliases, index, matches) {
-    if (index >= aliases.length) {
-      var keys = Object.keys(matches);
-      return Promise.resolve(keys.length === 1 ? matches[keys[0]] : null);
-    }
-    return Promise.resolve(search(aliases[index], 1, {})).then(function (rows) {
-      rows = Array.isArray(rows) ? rows : [];
-      var wanted = rawNormalizeTitle(aliases[index]);
-      for (var i = 0; i < rows.length; i++) {
-        var row = rows[i];
-        if (!row || !row.id || rawNormalizeTitle(row.title) !== wanted) continue;
-        matches[String(row.id)] = { id: String(row.id), title: row.title || "" };
-      }
-      return rawResolveExact(aliases, index + 1, matches);
-    }).catch(function () {
-      return rawResolveExact(aliases, index + 1, matches);
-    });
-  }
-
-  function rawQuality(value) {
-    var s = String(value || "").toLowerCase();
-    if (s === "auto") return "Auto";
-    var m = s.match(/^(\d{3,4})p?$/);
-    if (!m) return "Auto";
-    var q = m[1] + "p";
-    var allowed = {
-      "2160p": 1, "1440p": 1, "1080p": 1, "720p": 1,
-      "480p": 1, "360p": 1, "240p": 1, "144p": 1
-    };
-    return allowed[q] ? q : "Auto";
-  }
-
-  function rawType(source) {
-    var raw = String(source.container || source.type || source.format || "").toLowerCase();
-    if (raw === "hls" || raw === "m3u8" || /\.m3u8(?:[?#]|$)/i.test(String(source.url || ""))) return "m3u8";
-    if (raw === "mp4" || /\.mp4(?:[?#]|$)/i.test(String(source.url || ""))) return "mp4";
-    if (raw === "mpd" || raw === "dash" || /\.mpd(?:[?#]|$)/i.test(String(source.url || ""))) return "mpd";
-    if (raw === "mkv" || /\.mkv(?:[?#]|$)/i.test(String(source.url || ""))) return "mkv";
-    return "";
-  }
-
-  async function getStreams(anilistId, mediaType, season, episode, extraArgs) {
-    try {
-      var callArgs = (typeof globalThis !== "undefined" && globalThis.__CALL_ARGS__) || {};
-      var ctx = Object.assign({}, callArgs, extraArgs || {});
-      var canonicalId = String(ctx.anilistId || anilistId || "").trim();
-      var episodeNumber = Number(ctx.episodeNumber || ctx.episode || episode);
-      if (!/^\d+$/.test(canonicalId) || mediaType !== "anime"
-        || !Number.isInteger(episodeNumber) || episodeNumber < 1) return [];
-
-      var aliases = rawTitleAliases(ctx);
-      var mapped = rawMappedSlug(ctx);
-      if (!mapped && aliases.length === 0) return [];
-
-      var wantDub = /^(dub|en|eng|english)$/i.test(String(ctx.preferredAudio || ctx.audioPreference || ""));
-      var options = { category: wantDub ? "dub" : "sub" };
-      var selected = mapped
-        ? { id: mapped, title: "", mapped: true }
-        : await rawResolveExact(aliases, 0, {});
-      if (!selected || !selected.id) return [];
-
-      var detail = await getDetail(selected.id, options);
-      if (!detail || !Array.isArray(detail.episodes) || !detail.episodes.length) return [];
-
-      var detailTitle = rawNormalizeTitle(detail.title || "");
-      var titleVerified = aliases.some(function (alias) {
-        return rawNormalizeTitle(alias) === detailTitle;
-      });
-      if (aliases.length && !titleVerified) return [];
-      if (!aliases.length && !mapped) return [];
-
-      var episodeMatches = detail.episodes.filter(function (item) {
-        return item && Number(item.number) === episodeNumber && item.url;
-      });
-      if (episodeMatches.length !== 1) return [];
-
-      var rawSources = await getVideoSources(episodeMatches[0].url);
-      if (!Array.isArray(rawSources)) return [];
-
-      var output = [];
-      for (var i = 0; i < rawSources.length; i++) {
-        var source = rawSources[i];
-        if (!source || typeof source.url !== "string"
-          || !/^https:\/\/[^\s]+$/i.test(source.url)) continue;
-        var type = rawType(source);
-        if (!type) continue;
-
-        var headers = {};
-        if (source.headers && typeof source.headers === "object") {
-          for (var hk in source.headers) {
-            if (typeof source.headers[hk] === "string") headers[hk] = source.headers[hk];
-          }
-        }
-
-        var subtitles = [];
-        var tracks = Array.isArray(source.subtitles) ? source.subtitles : [];
-        for (var j = 0; j < tracks.length; j++) {
-          var track = tracks[j];
-          if (!track || typeof track.url !== "string" || !/^https:\/\/[^\s]+$/i.test(track.url)) continue;
-          var subtitle = {
-            url: track.url,
-            lang: String(track.lang || track.label || track.language || "und")
-          };
-          if (typeof track.format === "string" && track.format) subtitle.format = track.format;
-          subtitles.push(subtitle);
-        }
-
-        var language = String(source.audioLang || source.language
-          || (source.kind === "dub" ? "en" : "ja"));
-        output.push({
-          name: RAW_PROVIDER_NAME + " (" + rawQuality(source.quality) + ")",
-          title: String(detail.title || aliases[0] || RAW_PROVIDER_NAME)
-            + " - Episode " + episodeNumber,
-          url: source.url,
-          quality: rawQuality(source.quality),
-          type: type,
-          provider: RAW_PROVIDER_ID,
-          language: language,
-          headers: headers,
-          subtitles: subtitles,
-          anilistId: canonicalId,
-          episodeNumber: episodeNumber
-        });
-      }
-      return output;
-    } catch (error) {
-      try { console.error("[" + RAW_PROVIDER_NAME + "] getStreams failed:", error && error.message || error); } catch (_) {}
-      return [];
-    }
-  }
-
-  root.getStreams = getStreams;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+async function hianimeGetEmbedUrl(base,episodeId,mode,ctx){
+  var body=await rawRequestText(base+'/api/theme/episode/servers?episodeId='+encodeURIComponent(episodeId),{headers:{'User-Agent':RAW_UA,'Referer':base+'/','Accept':'application/json, */*'}});
+  var $=cheerio.load(hianimeHtmlPayload(body)),type=mode==='dub'?'dub':'sub',hash='';
+  $('.server-item[data-type="'+type+'"]').each(function(i,el){if(String($(el).attr('data-server-name')||'')===String(ctx.hianimeServerName||HIANIME_SERVER_NAME))hash=String($(el).attr('data-hash')||'');});
+  if(!hash)return null;
+  try{return new TextDecoder().decode(hianimeBase64Bytes(hash)).trim();}catch(_){return null;}
+}
+async function hianimeStreams(anime,episode,mode,ctx){
+  var base=anime.raw.base||anime.base,embed=await hianimeGetEmbedUrl(base,episode.id,mode,ctx);if(!embed)return [];
+  if(!rawIsHttps(embed))return [];
+  var refr;try{refr=new URL(embed).origin+'/';}catch(_){return [];}
+  var html=await rawRequestText(embed,{headers:{'User-Agent':RAW_UA,'Referer':base+'/','Accept-Language':'en-US,en;q=0.9'}});
+  var m=/window\.__P\s*=\s*"([^"]*)"/.exec(html);if(!m)throw new Error('HiAnime embed page has no window.__P stream config');
+  var decoded=hianimeDecodeBlob(m[1],String(ctx.hianimeXorKey||HIANIME_EMBED_KEY)),cfg=hianimeParseConfig(decoded);
+  if(!cfg||!cfg.master||!rawIsHttps(cfg.master))return [];
+  var playlist=await rawRequestText(cfg.master,{headers:{'User-Agent':RAW_UA,'Referer':refr,'Accept':'*/*'}});
+  var parsed=rawParseHlsMaster(playlist,cfg.master);if(!parsed.variants.length)return [];
+  var subtitles=cfg.subtitles.map(function(t){return {url:t.url,lang:t.lang,format:t.format};});
+  return [{url:cfg.master,type:'m3u8',quality:'Auto',headers:{'Referer':refr,'User-Agent':RAW_UA},subtitles:subtitles,name:PROVIDER_NAME+' '+(mode==='dub'?'Dub':'Sub'),language:mode==='dub'?'en':'ja'}];
+}
+async function getStreams(anilistId,mediaType,season,episode,extraArgs){
+  try{
+    var ctx=rawEnsureAnimeRequest(rawContext(extraArgs),anilistId,episode);if(mediaType!=='anime'||!/^[0-9]+$/.test(String(ctx.anilistId||anilistId||'')))return [];
+    var epNumber=rawEpisodeNumber(ctx);if(!epNumber)return [];
+    var selected=await hianimeSelect(ctx);if(!selected)return [];
+    var mode=rawIsDub(ctx)?'dub':'sub',episodes=await hianimeEpisodes(selected,mode,ctx),matches=episodes.filter(function(e){return rawSameEpisode(e.number,epNumber);});
+    if(matches.length!==1)return [];
+    var sources=await hianimeStreams(selected,matches[0],mode,ctx);
+    return rawMakeCandidates(ctx,sources,PROVIDER_NAME,epNumber,selected.title+' - Episode '+epNumber);
+  }catch(e){console.warn('[HiAnime] '+(e&&e.message||e));return [];}
+}
+module.exports.getStreams=getStreams;

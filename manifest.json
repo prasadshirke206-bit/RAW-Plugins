@@ -1,9 +1,9 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "manifestVersion": 1,
-  "description": "Official RAW streaming plugins for movies, TV and AniList-mapped anime.",
+  "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime.",
   "app": {
     "id": "com.unfilteredraw.app",
     "minimumVersion": "1.0.0"
@@ -316,66 +316,126 @@
       ]
     },
     {
-      "id": "anikoto",
-      "name": "AniKoto",
-      "description": "AniList-bound anime provider port. Exact title search and episode matching; resolves the source site's server list, mapper fallback and supported HLS/MP4 player sources. Dub selection is used only when requested and actually available.",
-      "version": "1.0.9",
-      "author": "Unfiltered Raw",
-      "supportedTypes": [
-        "anime"
-      ],
-      "filename": "providers/anime/anikoto.js",
-      "enabled": true,
-      "hasSettings": false,
-      "formats": [
-        "m3u8",
-        "mp4"
-      ],
-      "contentLanguage": [
-        "ja",
-        "en"
-      ]
-    },
-    {
-      "id": "animecube",
-      "name": "AnimeCube",
-      "description": "AniList-bound donghua provider port. Exact slug/title matching, season-tab episode selection and Dailymotion/Rumble source resolution. Source currently exposes Chinese audio with subtitles; no dub is advertised.",
-      "version": "1.0.5",
-      "author": "Unfiltered Raw",
-      "supportedTypes": [
-        "anime"
-      ],
-      "filename": "providers/anime/animecube.js",
-      "enabled": true,
-      "hasSettings": false,
-      "formats": [
-        "m3u8",
-        "mp4"
-      ],
-      "contentLanguage": [
-        "zh"
-      ]
-    },
-    {
       "id": "hianime",
       "name": "HiAnime",
-      "description": "AniList-bound anime provider port. Exact title and episode matching with sub/dub server selection, VidPlay/Zoko extraction, observed HLS renditions and subtitle tracks.",
-      "version": "1.2.2",
-      "author": "Unfiltered Raw",
+      "description": "Animadroid-derived provider port. Search, episode/server selection, sub/dub source resolution, Zoko config decoding, HLS and observed subtitles. Cloudflare challenge requires host handoff.",
+      "version": "1.0.0",
+      "author": "Animadroid port",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja"
+      ],
       "supportedTypes": [
         "anime"
       ],
       "filename": "providers/anime/hianime.js",
       "enabled": true,
-      "hasSettings": false,
+      "hasSettings": false
+    },
+    {
+      "id": "kickassanime",
+      "name": "KickAssAnime",
+      "description": "Animadroid-derived provider port. JSON search, paginated language-specific episodes, cat-player source resolution, HLS audio renditions and WebVTT subtitles.",
+      "version": "1.0.0",
+      "author": "Animadroid port",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "en",
+        "ja"
+      ],
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/kickassanime.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animeparadise",
+      "name": "AnimeParadise",
+      "description": "Animadroid-derived provider port. Search/details/episode API, stream-token handoff, HLS master parsing and observed soft subtitle tracks.",
+      "version": "1.0.0",
+      "author": "Animadroid port",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "en",
+        "it",
+        "pt",
+        "es"
+      ],
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeparadise.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "shinden",
+      "name": "Shinden",
+      "description": "Animadroid-derived provider port. Episode pagination, player-load/player-show protocol, five-second delay, Polish audio/subtitle ranking and supported host extractors.",
+      "version": "1.0.0",
+      "author": "Animadroid port",
       "formats": [
         "m3u8",
         "mp4"
       ],
       "contentLanguage": [
-        "ja",
-        "en"
-      ]
+        "pl",
+        "en",
+        "ja"
+      ],
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/shinden.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "anilibria",
+      "name": "AniLibria",
+      "description": "Animadroid-derived provider port. Official release API, exact episode ordinal matching and observed HLS quality variants; Russian sub-only.",
+      "version": "1.0.0",
+      "author": "Animadroid port",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "ru"
+      ],
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/anilibria.js",
+      "enabled": true,
+      "hasSettings": false
+    },
+    {
+      "id": "animefire",
+      "name": "AnimeFire",
+      "description": "Animadroid-derived provider port. v3 API, season-aware episode numbering, legendado/dublado source selection and HLS extraction. Upstream beta status retained.",
+      "version": "1.0.0",
+      "author": "Animadroid port",
+      "formats": [
+        "m3u8"
+      ],
+      "contentLanguage": [
+        "pt"
+      ],
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animefire.js",
+      "enabled": true,
+      "hasSettings": false
     }
   ]
 }

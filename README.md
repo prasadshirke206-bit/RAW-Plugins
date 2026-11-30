@@ -1,76 +1,57 @@
 # RAW Plugins
 
-Official JavaScript provider repository for the RAW Android app.
+Official JavaScript provider repository for the RAW Android app. The Animadroid-derived anime subtree is distributed under GPL-3.0; see LICENSE and providers/anime/NOTICE.md. Retained third-party modules remain subject to their own notices.
 
 ## Repository layout
 
-```text
-RAW-Plugins/
-├── providers/
-│   ├── movie-tv/       # TMDB movie and TV providers
-│   └── anime/          # AniList anime providers
-├── extractors/         # Reusable native Kotlin hoster extractors
-├── libraries/          # Shared native support modules
-├── schemas/            # Manifest and stream-candidate contracts
-├── docs/
-└── tests/
-```
+- providers/movie-tv: TMDB movie and TV providers
+- providers/anime: AniList-bound Animadroid-derived JavaScript ports
+- extractors and libraries: reusable native Android support modules
+- schemas and docs: runtime contracts and development documentation
+- tests: manifest and provider contract tests
 
 ## Runtime contracts
 
-### Movies and TV
+Movies and TV use getStreams(tmdbId, mediaType, season, episode). Identity is TMDB.
 
-```js
-getStreams(tmdbId, mediaType, season, episode)
-```
+Anime uses getStreams(anilistId, "anime", season, episode). Identity is AniList. Every emitted anime candidate is bound to the selected AniList ID and exact episode number. Providers use a host-validated provider mapping or a unique exact title-alias match and fail closed when identity is ambiguous. Never mix TMDB and AniList identities.
 
-Identity is TMDB. `mediaType` is `movie` or `tv`. The request context is available through `globalThis.__CALL_ARGS__`.
+## Movie and TV catalogue
 
-### Anime
+The Movie/TV catalogue is unchanged: 4KHDHub, Bingr, Bollyflix, Cinevood, Freekz, HDHub4u, Movy, NetMirror (Net77), UHDMovies and VegaMovies. Their manifest entries and provider scripts are preserved in this update.
 
-```js
-getStreams(anilistId, "anime", season, episode)
-```
+## Anime catalogue — Animadroid ports
 
-Identity is AniList. Anime providers require the exact selected AniList ID and episode number in every emitted candidate. The RAW host supplies canonical title aliases and may supply a host-validated provider slug mapping in `globalThis.__CALL_ARGS__`. Providers use a unique exact title match when no mapping exists and fail closed on ambiguous matches.
+All six anime implementations derive from borovas-dev/animadroid, upstream commit f741f97f714a30cd3f02a871f7ad7cc544a199ea.
 
-The runtime contracts are separate. Never pass a TMDB ID to an anime provider or an AniList ID to a movie/TV provider.
+| Provider | Main workflow | Language / mode |
+|---|---|---|
+| HiAnime (hianime) | Search and episode-list API, sub/dub servers, Zoko decoding, HLS and subtitles | Japanese sub / English dub |
+| KickAssAnime (kickassanime) | JSON search, paginated language-specific episodes, cat-player manifest, HLS audio renditions and WebVTT | Japanese sub / English dub |
+| AnimeParadise (animeparadise) | Search/details/episode API, stream token, HLS parsing and subtitles | Sub-only |
+| Shinden (shinden) | Episode pagination, player-load/show sequence with five-second delay, Polish track ranking and six host extractors | Polish |
+| AniLibria (anilibria) | Official release API, exact episode ordinal and observed HLS qualities | Russian, sub-only |
+| AnimeFire (animefire) | v3 API, season-aware episodes, legendado/dublado selection and HLS extraction | Brazilian Portuguese; beta |
 
-## Current catalogue
+The AniKoto and AnimeCube implementations have been removed. The previous HiAnime code has been replaced in-place while retaining the hianime ID.
 
-### Movie and TV
+## Port and compatibility notes
 
-- **4KHDHub** (`4khdhub`)
-- **Bingr** (`bingr`)
-- **Bollyflix** (`bollyflix`)
-- **Cinevood** (`cinevood`)
-- **Freekz** (`freekz`)
-- **HDHub4u** (`hdhub4u`)
-- **Movy** (`movy`)
-- **NetMirror (Net77)** (`net77`)
-- **UHDMovies** (`uhdmovies`)
-- **VegaMovies** (`vegamovies`)
+These are behavioral Kotlin-to-JavaScript ports, not byte-for-byte translations. Provider endpoints, parsing, request headers, episode selection, source resolution, language selection and subtitle extraction are retained where RAW's QuickJS host bridge provides equivalent capabilities.
 
-### Anime
+Animadroid's full-screen interactive Cloudflare challenge flow is Android UI functionality not available inside RAW's standalone QuickJS provider. The ports detect the challenge and fail closed; they do not automate CAPTCHA or bypass access controls. Skip and UI metadata is not fabricated where RAW's stream-candidate/player interface cannot represent it. AnimeFire remains beta as upstream did.
 
-- **AniKoto** (`anikoto`) — exact title/episode matching, source-server and mapper lookup, supported HLS/MP4 sources.
-- **AnimeCube** (`animecube`) — donghua source, exact episode selection, Dailymotion/Rumble HLS/MP4 resolution; Chinese audio.
-- **HiAnime** (`hianime`) — sub/dub server selection, VidPlay/Zoko extraction, HLS variants and observed subtitle tracks.
+A provider marked enabled can be invoked by RAW; that does not guarantee current upstream availability or successful real-device MPV playback.
 
-The provider manifest is the authoritative catalogue. A provider being enabled means it can be invoked; it does not guarantee that a source is currently available or that playback has passed real-device MPV testing.
+## Attribution and license
 
-## Native support modules
-
-The `extractors/` and `libraries/` directories retain reusable native Kotlin support modules. They are separate from the QuickJS provider scripts and are not modified when provider catalogue entries are connected.
+The anime derivative works are distributed under GPL-3.0. The upstream source commit, attributions and compatibility boundary are documented in providers/anime/NOTICE.md. The complete license text is in LICENSE and providers/anime/LICENSE. Retained native support modules and other third-party components remain subject to their applicable notices and terms.
 
 ## Manifest
 
-`manifest.json` is the repository catalogue consumed by RAW:
-
+manifest.json is the authoritative catalogue consumed by RAW:
 https://raw.githubusercontent.com/prasadshirke206-bit/RAW-Plugins/main/manifest.json
 
 ## Security and stream quality
 
-Treat provider code and returned URLs as untrusted. Enforce timeouts, cancellation, response-size limits, HTTPS host policy, request budgets and per-provider isolation. Never expose app secrets or bypass CAPTCHA, authentication, DRM or other access controls.
-
-Only report qualities, languages and subtitles observed in provider responses or media manifests. Unknown resolution must remain `Auto`; never fabricate selectable audio or subtitle tracks.
+Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose quality, audio and subtitle options observed from source responses, manifests or actual MPV tracks.
