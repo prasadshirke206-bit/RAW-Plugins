@@ -55,3 +55,9 @@ https://raw.githubusercontent.com/prasadshirke206-bit/RAW-Plugins/main/manifest.
 ## Security and stream quality
 
 Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose quality, audio and subtitle options observed from source responses, manifests or actual MPV tracks.
+
+## Episode-level Japanese SUB / English DUB behaviour (1.9.1)
+
+HiAnime and KickAssAnime accept a host request with `translationMode: "both"`. Each provider resolves title identity and the relevant episode catalogue once, then independently attempts the exact requested episode's Japanese and English presentation. A provider must omit a lane when the exact episode has no matching source; episode catalogue counts are never treated as a contiguous DUB prefix. HiAnime can fall back to another configured server only within the same `data-type` (SUB stays SUB; DUB stays DUB).
+
+This reduces duplicated search/episode-list work in RAW's dual-mode provider path. It does not guarantee that an upstream source is online or that a returned URL will pass device playback validation.
