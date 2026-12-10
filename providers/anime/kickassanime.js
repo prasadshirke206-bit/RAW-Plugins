@@ -409,7 +409,7 @@ async function kaaResolveServer(server,lang,base){
     return [{
       url:manifest,type:manifestType,quality:'Auto',headers:headers,
       subtitles:kaaSubtitleTracksFromPage(clean,finalUrl),
-      externalAudio:externalAudio,availableAudioLanguages:availableAudioLanguages,
+      availableAudioLanguages:availableAudioLanguages,
       name:'KickAssAnime '+String(server.name||'Server'),
       language:lang==='en-US'?'en':'ja'
     }];
