@@ -1,9 +1,9 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "manifestVersion": 1,
-  "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime.",
+  "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime, with separate content-provider contracts planned for reading sources.",
   "app": {
     "id": "com.unfilteredraw.app",
     "minimumVersion": "1.0.0"
@@ -318,8 +318,8 @@
     {
       "id": "hianime",
       "name": "HiAnime",
-      "description": "Animadroid-derived provider port. Search, episode/server selection, sub/dub source resolution, Zoko config decoding, HLS and observed subtitles. Cloudflare challenge requires host handoff.",
-      "version": "1.0.0",
+      "description": "AniList-bound provider. Resolves SUB and DUB from the exact episode endpoint in one provider call; sparse DUB availability is evaluated per episode.",
+      "version": "1.0.1",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -338,8 +338,8 @@
     {
       "id": "kickassanime",
       "name": "KickAssAnime",
-      "description": "Animadroid-derived provider port. JSON search, paginated language-specific episodes, cat-player source resolution, HLS audio renditions and WebVTT subtitles.",
-      "version": "1.0.0",
+      "description": "AniList-bound provider. Resolves Japanese and English locale episode lists in one provider call and exposes only exact-episode streams actually returned by each locale.",
+      "version": "1.0.1",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
