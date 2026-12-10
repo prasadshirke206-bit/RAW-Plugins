@@ -59,3 +59,20 @@ Use only the host-provided QuickJS networking bridge and APIs. Respect host requ
 9. First-frame startup and sustained playback pass on a real Android device.
 
 A provider returning a URL is not evidence of successful playback.
+
+
+## Manga and novel content-provider contract
+
+Content providers are separate from stream providers. They do not replace or alter `getStreams`.
+
+Each operation receives one object argument from `globalThis.__CALL_ARGS__`:
+
+- `search({ query, page, mediaType, sourceId })` returns media records.
+- `getPopular({ page, mediaType, sourceId })` and `getLatest({ page, mediaType, sourceId })` return catalogue sections.
+- `getDetails({ id, title, year, mediaType, sourceId })` returns a media detail object; manga and novel results may include a `chapters` array.
+- `getChapterPages({ chapterId, sourceId })` returns page URLs for a manga chapter.
+- `getChapterContent({ chapterId, sourceId })` returns `{ title, content }` for a novel chapter.
+
+A media result must include a stable source-local `id` and `title`. Detail objects must preserve the same source-local ID and source ID. Chapter IDs are opaque source-local identifiers; RAW does not rewrite them or assume they are sequential. Page and chapter content URLs are untrusted and remain subject to host policy. Do not return content for a different title or chapter.
+
+Only declare operations implemented by the script in the provider manifest's `entrypoints` array. The manifest's global `getStreams` runtime contract remains mandatory for video providers and is unchanged.
