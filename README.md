@@ -23,9 +23,9 @@ Manga and novels use a separate content-provider contract in content-manifest.js
 
 The Movie/TV catalogue is unchanged: 4KHDHub, Bingr, Bollyflix, Cinevood, Freekz, HDHub4u, Movy, NetMirror (Net77), UHDMovies and VegaMovies. Their manifest entries and provider scripts are preserved in this update.
 
-## Anime catalogue — Animadroid ports
+## Anime catalogue — Animadroid ports and RAW-native adapters
 
-All six anime implementations derive from borovas-dev/animadroid, upstream commit f741f97f714a30cd3f02a871f7ad7cc544a199ea.
+Six anime implementations derive from borovas-dev/animadroid, upstream commit f741f97f714a30cd3f02a871f7ad7cc544a199ea. AnimeOnsen is a separate RAW-native adapter and is not derived from that project.
 
 | Provider | Main workflow | Language / mode |
 |---|---|---|
@@ -36,7 +36,7 @@ All six anime implementations derive from borovas-dev/animadroid, upstream commi
 | AniLibria (anilibria) | Official release API, exact episode ordinal and observed HLS qualities | Russian, sub-only |
 | AnimeFire (animefire) | v3 API, season-aware episodes, legendado/dublado selection and HLS extraction. Upstream beta status retained | Brazilian Portuguese; beta |
 
-The AniKoto and AnimeCube implementations have been removed. The previous HiAnime code has been replaced in-place while retaining the hianime ID.
+The AniKoto and AnimeCube implementations have been removed. The previous HiAnime code has been replaced in-place while retaining the hianime ID. AnimeOnsen obtains its short-lived bearer from RAW's native token manager; its client credential is not embedded in this repository.
 
 ## Content catalogue — manga and novels
 
@@ -46,7 +46,7 @@ The reading providers are listed in the separate content manifest (content-manif
 |---|---|---|
 | MangaK | Manga | Search API, Next.js title metadata, versioned chapter index and chapter-page image extraction |
 | MangaFreak | Manga | HTML search, manga details/chapter list parsing and reader-page image extraction |
-| NovelBuddy | Novel | Search and title APIs, deferred chapter-list loading and chapter content extraction |
+| NovelBuddy | Novel | Search, popular/latest feed APIs, title details, deferred chapter-list loading and chapter content extraction |
 
 Manga chapter IDs are represented by the chapter URL so a reader request remains resolvable across isolated JavaScript executions and app-process restarts. NovelBuddy exposes a deferred details method so title metadata can be rendered before its chapter list is loaded. Android retains the previous native implementations as a compatibility fallback for an enabled provider whose JavaScript module or upstream request fails. Disabling a provider in RAW prevents both the JavaScript adapter and its native fallback from starting.
 
@@ -56,7 +56,7 @@ These are behavioral Kotlin-to-JavaScript ports, not byte-for-byte translations.
 
 Animadroid's full-screen interactive Cloudflare challenge flow is Android UI functionality not available inside RAW's standalone QuickJS provider. The ports detect the challenge and fail closed; they do not automate CAPTCHA or bypass access controls. Skip and UI metadata is not fabricated where RAW's stream-candidate/player interface cannot represent it. AnimeFire remains beta as upstream did.
 
-A provider marked enabled can be invoked by RAW; that does not guarantee current upstream availability or successful real-device playback. AnimeOnsen and Animenosub remain native Android providers pending a secure, complete JavaScript parity port and validation; no embedded client credential is copied into this public repository.
+A provider marked enabled can be invoked by RAW; that does not guarantee current upstream availability or successful real-device playback. AnimeOnsen stream resolution is now available as a JavaScript provider, with its expiring bearer supplied by the native Android token manager. Animenosub remains on its native Kotlin implementation: its cookie-bound search/session and multiple embed-extractor paths have not yet been ported with full parity, so it has deliberately not been added to the JS manifest.
 
 ## Attribution and license
 
@@ -74,8 +74,8 @@ https://raw.githubusercontent.com/prasadshirke206-bit/RAW-Plugins/main/content-m
 
 Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose quality, audio and subtitle options observed from source responses, manifests or actual MPV tracks.
 
-## Episode-level Japanese SUB / English DUB behaviour (1.9.1)
+## Episode-level Japanese SUB / English DUB behaviour (1.10.0)
 
 HiAnime and KickAssAnime accept a host request with translationMode: "both". Each provider resolves title identity and the relevant episode catalogue once, then independently attempts the exact requested episode's Japanese and English presentation. A provider must omit a lane when the exact episode has no matching source; episode catalogue counts are never treated as a contiguous DUB prefix. HiAnime can fall back to another configured server only within the same data-type (SUB stays SUB; DUB stays DUB).
 
-This reduces duplicated search/episode-list work in RAW's dual-mode provider path. It does not guarantee that an upstream source is online or that a returned URL will pass device playback validation.
+This reduces duplicated search/episode-list work in RAW's dual-mode provider path. KickAssAnime also supports its cat-player manifests and the native VidStreaming, DuckStream and BirdStream encrypted source-response workflows; provider servers are resolved with bounded concurrency. It does not guarantee that an upstream source is online or that a returned URL will pass device playback validation.
