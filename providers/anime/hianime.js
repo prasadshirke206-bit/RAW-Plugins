@@ -240,6 +240,14 @@ function rawMakeCandidates(ctx, sources, displayName, episode, title) {
       episodeNumber:ep
     };
     if (typeof s.language === 'string' && s.language.trim()) candidate.language=s.language.trim();
+    candidate.externalAudio=Array.isArray(s.externalAudio)?s.externalAudio.filter(function(track){
+      return track&&rawIsHttps(track.url)&&typeof track.language==='string'&&track.language.trim();
+    }).map(function(track){return {
+      url:track.url,language:track.language,title:String(track.title||track.label||track.language),
+      headers:track.headers&&typeof track.headers==='object'?track.headers:{},
+      isDefault:!!track.isDefault,autoSelect:track.autoSelect!==false
+    };}):[];
+    candidate.availableAudioLanguages=Array.isArray(s.availableAudioLanguages)?s.availableAudioLanguages.slice():[];
     out.push(candidate);
   });
   return out;
@@ -328,6 +336,32 @@ function hianimeParseConfig(text){
   var sprite=typeof o.sprite_vtt==='string'&&/^https:\/\//i.test(o.sprite_vtt.trim())?o.sprite_vtt.trim():null;
   return {master:master,subtitles:subs,intro:hianimeParseSkip(o.skip&&o.skip.intro),outro:hianimeParseSkip(o.skip&&o.skip.outro),sprite:sprite};
 }
+function hianimeParseAudioRenditions(playlist,masterUrl){
+  var lines=String(playlist||'').split(/\r?\n/),tracks=[],languages=[];
+  lines.forEach(function(line){
+    line=String(line||'').trim();
+    if(line.indexOf('#EXT-X-MEDIA:')!==0||!/\bTYPE=AUDIO\b/i.test(line))return;
+    var attrs={},regex=/([A-Z0-9-]+)=(?:"([^"]*)"|([^,]*))/g,match;
+    while((match=regex.exec(line.substring(line.indexOf(':')+1)))!==null){
+      attrs[match[1].toUpperCase()]=(match[2]||match[3]||'').trim();
+    }
+    var raw=String(attrs.LANGUAGE||attrs.NAME||'').trim().toLowerCase();
+    var language=/^(en|eng|english)(-|$)/.test(raw)||raw.indexOf('english')>=0?'en':
+      /^(ja|jpn|japanese)(-|$)/.test(raw)||raw.indexOf('japanese')>=0?'ja':'';
+    if(!language)return;
+    if(languages.indexOf(language)<0)languages.push(language);
+    var url=attrs.URI?rawAbsolute(masterUrl,attrs.URI):'';
+    if(url&&rawIsHttps(url)){
+      tracks.push({
+        url:url,language:language,
+        title:String(attrs.NAME|| (language==='en'?'English':'Japanese')),
+        isDefault:String(attrs.DEFAULT||'').toUpperCase()==='YES',
+        autoSelect:String(attrs.AUTOSELECT||'YES').toUpperCase()!=='NO'
+      });
+    }
+  });
+  return {tracks:tracks,languages:languages};
+}
 async function hianimeGetEmbedUrl(base,episodeId,mode,ctx){
   var body=await rawRequestText(base+'/api/theme/episode/servers?episodeId='+encodeURIComponent(episodeId),{headers:{'User-Agent':RAW_UA,'Referer':base+'/','Accept':'application/json, */*'}});
   var $=cheerio.load(hianimeHtmlPayload(body)),type=mode==='dub'?'dub':'sub',preferred='',fallback='';
@@ -353,8 +387,21 @@ async function hianimeStreams(anime,episode,mode,ctx){
   if(!cfg||!cfg.master||!rawIsHttps(cfg.master))return [];
   var playlist=await rawRequestText(cfg.master,{headers:{'User-Agent':RAW_UA,'Referer':refr,'Accept':'*/*'}});
   var parsed=rawParseHlsMaster(playlist,cfg.master);if(!parsed.variants.length)return [];
+  var audio=hianimeParseAudioRenditions(playlist,cfg.master);
+  // HiAnime's data-type=dub endpoint identifies the presentation lane, but the
+  // master playlist must also advertise English audio before RAW exposes DUB.
+  if(mode==='dub'&&audio.languages.indexOf('en')<0)return [];
+  var selectedAudio=audio.tracks.filter(function(track){return track.language===(mode==='dub'?'en':'ja');});
   var subtitles=cfg.subtitles.map(function(t){return {url:t.url,lang:t.lang,format:t.format};});
-  return [{url:cfg.master,type:'m3u8',quality:'Auto',headers:{'Referer':refr,'User-Agent':RAW_UA},subtitles:subtitles,name:PROVIDER_NAME+' '+(mode==='dub'?'Dub':'Sub'),language:mode==='dub'?'en':'ja'}];
+  return [{
+    url:cfg.master,type:'m3u8',quality:'Auto',
+    headers:{'Referer':refr,'User-Agent':RAW_UA},
+    subtitles:subtitles,
+    externalAudio:selectedAudio,
+    availableAudioLanguages:audio.languages,
+    name:PROVIDER_NAME+' '+(mode==='dub'?'Dub':'Sub'),
+    language:mode==='dub'?'en':'ja'
+  }];
 }
 async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   try{
