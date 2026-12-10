@@ -45,6 +45,16 @@ async function search({ query, page }) {
   return items.map(itemModel).filter(Boolean);
 }
 
+async function getPopularNovels({ page }) {
+  const response = await api('/titles/search?page=' + Math.max(1, Number(page) || 1) + '&limit=24&sort=views');
+  return (response && response.items || []).map(itemModel).filter(Boolean);
+}
+
+async function getLatestNovels({ page }) {
+  const response = await api('/titles/search?page=' + Math.max(1, Number(page) || 1) + '&limit=24&sort=latest');
+  return (response && response.items || []).map(itemModel).filter(Boolean);
+}
+
 async function getDetailsBase({ id }) {
   const clean = String(id || '').trim();
   if (!clean) throw new Error('NovelBuddy title ID is required');
@@ -106,4 +116,4 @@ async function getChapterContent({ chapterId }) {
   return { title: String(chapter.name || 'Chapter').trim(), content: stripHtml(chapter.content) };
 }
 
-module.exports = { search, getDetails, getDetailsBase, getChapters, getChapterContent };
+module.exports = { search, getPopularNovels, getLatestNovels, getDetails, getDetailsBase, getChapters, getChapterContent };
