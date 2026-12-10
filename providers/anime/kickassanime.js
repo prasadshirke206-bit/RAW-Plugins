@@ -240,6 +240,14 @@ function rawMakeCandidates(ctx, sources, displayName, episode, title) {
       episodeNumber:ep
     };
     if (typeof s.language === 'string' && s.language.trim()) candidate.language=s.language.trim();
+    candidate.externalAudio=Array.isArray(s.externalAudio)?s.externalAudio.filter(function(track){
+      return track&&rawIsHttps(track.url)&&typeof track.language==='string'&&track.language.trim();
+    }).map(function(track){return {
+      url:track.url,language:track.language,title:String(track.title||track.label||track.language),
+      headers:track.headers&&typeof track.headers==='object'?track.headers:{},
+      isDefault:!!track.isDefault,autoSelect:track.autoSelect!==false
+    };}):[];
+    candidate.availableAudioLanguages=Array.isArray(s.availableAudioLanguages)?s.availableAudioLanguages.slice():[];
     out.push(candidate);
   });
   return out;
@@ -382,10 +390,35 @@ async function kaaResolveServer(server,lang,base){
     var manifest=kaaFixUrl(manifestMatch[1],finalUrl);
     if(!rawIsHttps(manifest))return [];
     var manifestType=/\.m3u8(?:[?#]|$)/i.test(manifest)?'m3u8':'mpd';
+    var headers={'Referer':finalUrl,'Origin':'https://'+playerHost,'User-Agent':KAA_PLAYER_UA};
+    var externalAudio=[];
+    var availableAudioLanguages=[];
+    if(manifestType==='m3u8'){
+      var master;
+      try{master=await rawRequestText(manifest,{headers:headers});}
+      catch(error){console.warn('[KickAssAnime] master playlist unavailable: '+(error&&error.message||error));return [];}
+      var parsed=rawParseHlsMaster(master,manifest);
+      if(!parsed.variants.length)return [];
+      var requestedAudio=lang==='en-US'
+        ?kaaAudioRendition(master,manifest,['eng','en'])
+        :kaaAudioRendition(master,manifest,['jpn','ja']);
+      // KickAssAnime's DUB is a separate English audio rendition. The en-US episode
+      // locale alone is not proof; omit this DUB lane unless the master advertises it.
+      if(lang==='en-US'&&!requestedAudio)return [];
+      if(requestedAudio){
+        var language=lang==='en-US'?'en':'ja';
+        externalAudio.push({
+          url:requestedAudio,language:language,
+          title:language==='en'?'English':'Japanese',
+          headers:headers,isDefault:true,autoSelect:true
+        });
+        availableAudioLanguages.push(language);
+      }
+    }
     return [{
-      url:manifest,type:manifestType,quality:'Auto',
-      headers:{'Referer':finalUrl,'Origin':'https://'+playerHost,'User-Agent':KAA_PLAYER_UA},
+      url:manifest,type:manifestType,quality:'Auto',headers:headers,
       subtitles:kaaSubtitleTracksFromPage(clean,finalUrl),
+      externalAudio:externalAudio,availableAudioLanguages:availableAudioLanguages,
       name:'KickAssAnime '+String(server.name||'Server'),
       language:lang==='en-US'?'en':'ja'
     }];
