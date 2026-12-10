@@ -436,6 +436,24 @@
       "filename": "providers/anime/animefire.js",
       "enabled": true,
       "hasSettings": false
+    },
+    {
+      "id": "animeonsen",
+      "name": "AnimeOnsen",
+      "description": "AniList-bound anime streams; bearer token is issued by RAW's native token manager and is never embedded in the public plugin.",
+      "version": "1.0.0",
+      "author": "RAW",
+      "supportedTypes": [
+        "anime"
+      ],
+      "filename": "providers/anime/animeonsen.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "m3u8",
+        "mpd"
+      ],
+      "contentLanguage": []
     }
   ]
 }
