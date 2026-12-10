@@ -4,11 +4,11 @@
 
 - Engine: QuickJS, ES2020-compatible.
 - API version: 1.
-- Entrypoint: `getStreams`.
+- Video entrypoint: `getStreams`.
+- Reader entrypoint: `dispatchReader`.
 - Request context: `globalThis.__CALL_ARGS__`.
-- Return value: an array of stream candidates.
 
-Do not assume Node.js APIs exist. Use only the host-provided QuickJS APIs and networking bridge. Provider files must fail closed when input identity or a stream cannot be resolved.
+Do not assume Node.js APIs exist. Use only the host-provided QuickJS APIs and networking bridge. Providers must fail closed when input identity or a resource cannot be resolved.
 
 ## Movie and TV contract
 
@@ -18,7 +18,38 @@ getStreams(tmdbId, mediaType, season, episode)
 
 Identity is TMDB. The first argument must be the canonical TMDB ID for the selected movie or TV series. `mediaType` is `movie` or `tv`. For TV, preserve the requested season and episode exactly.
 
-The host context is available through `globalThis.__CALL_ARGS__`. The host must independently enforce equality with the active playback identity; never rely only on a provider's own assertion.
+## Anime contract
+
+```js
+getStreams(anilistId, "anime", season, episode)
+```
+
+Identity is AniList, not TMDB. Every returned candidate must include the exact `anilistId` and `episodeNumber`. SUB/DUB are episode-scoped. Never infer DUB from a series-level locale flag or a previous episode's result.
+
+## Manga/Manhwa and Novel reader contract
+
+The additive reader entrypoint is:
+
+```js
+async function dispatchReader(action, payload) {
+  switch (action) {
+    case "search": return await search(payload.query);
+    case "details": return await details(payload);
+    case "chapterPages": return await chapterPages(payload);
+    case "chapterContent": return await chapterContent(payload);
+    default: throw new Error("Unsupported reader action");
+  }
+}
+module.exports.dispatchReader = dispatchReader;
+```
+
+Supported actions:
+- `search`: returns `[{id,title,coverUrl,description,mediaType}]`.
+- `details`: returns `{id,title,description,coverUrl,mediaType,chapters}`, with chapters `[{id,title,number,thumbnail,releaseDate}]`.
+- `chapterPages`: returns an array of HTTPS page-image URLs (or `[{url}]`).
+- `chapterContent`: returns `{title,content}` for a novel text chapter.
+
+Manga/Manhwa providers must implement `search`, `details`, and `chapterPages`. Novel providers must implement `search`, `details`, and `chapterContent`. Use stable IDs or self-contained HTTPS chapter URLs; do not rely on process-local maps to recover chapter IDs after a fresh QuickJS context.
 
 ## Stream candidate
 
@@ -52,10 +83,11 @@ Use only the host-provided QuickJS networking bridge and APIs. Respect host requ
 2. Movie/TV provider entries and scripts are reviewed for unintended changes.
 3. Provider scripts pass QuickJS syntax and no-network contract tests.
 4. Every candidate belongs to the exact requested TMDB movie or TV episode.
-5. Returned URL and headers pass host policy.
-6. No invented quality, language or subtitle claims.
-7. Cancellation and stale-session tests pass.
-8. MPV opens the source with required headers.
-9. First-frame startup and sustained playback pass on a real Android device.
+5. Every anime candidate belongs to the exact requested AniList episode and mode.
+6. Reader chapter IDs remain valid across fresh runtime instances.
+7. Returned URLs and headers pass host policy.
+8. No invented quality, language or subtitle claims.
+9. Cancellation and stale-session tests pass.
+10. MPV opens video sources with required headers; reader images/text load on device.
 
 A provider returning a URL is not evidence of successful playback.

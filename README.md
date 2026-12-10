@@ -1,57 +1,56 @@
 # RAW Plugins
 
-Official JavaScript provider repository for the RAW Android app. The Animadroid-derived anime subtree is distributed under GPL-3.0; see LICENSE and providers/anime/NOTICE.md. Retained third-party modules remain subject to their own notices.
+Official JavaScript provider repository for the RAW Android app. The six Animadroid-derived anime adapters are distributed under GPL-3.0; see LICENSE and providers/anime/NOTICE.md. Other provider ports retain their original source-specific licensing and attribution.
 
 ## Repository layout
 
-- providers/movie-tv: TMDB movie and TV providers
-- providers/anime: AniList-bound Animadroid-derived JavaScript ports
+- providers/movie-tv: TMDB movie and TV providers (unchanged by reader-provider releases)
+- providers/anime: AniList-bound anime stream providers
+- providers/manga: Manga/Manhwa catalogue and page-reader plugins
+- providers/novel: novel catalogue and chapter-content plugins
 - extractors and libraries: reusable native Android support modules
 - schemas and docs: runtime contracts and development documentation
 - tests: manifest and provider contract tests
 
 ## Runtime contracts
 
-Movies and TV use getStreams(tmdbId, mediaType, season, episode). Identity is TMDB.
+Movies and TV use `getStreams(tmdbId, mediaType, season, episode)`. Identity is TMDB.
 
-Anime uses getStreams(anilistId, "anime", season, episode). Identity is AniList. Every emitted anime candidate is bound to the selected AniList ID and exact episode number. Providers use a host-validated provider mapping or a unique exact title-alias match and fail closed when identity is ambiguous. Never mix TMDB and AniList identities.
+Anime uses `getStreams(anilistId, "anime", season, episode)`. Identity is AniList. Every emitted anime candidate is bound to the selected AniList ID and exact episode number. Providers use a host-validated provider mapping or a unique exact title-alias match and fail closed when identity is ambiguous. Never mix TMDB and AniList identities.
+
+Manga/Manhwa and Novels use the additive `dispatchReader(action, payload)` entrypoint. The supported actions are `search`, `details`, `chapterPages`, and `chapterContent`. Manga/Manhwa providers implement `chapterPages`; Novel providers implement `chapterContent`. Each reader response is normalized and validated by the Android host. Reader plugins do not use or alter the video `getStreams` contract.
 
 ## Movie and TV catalogue
 
-The Movie/TV catalogue is unchanged: 4KHDHub, Bingr, Bollyflix, Cinevood, Freekz, HDHub4u, Movy, NetMirror (Net77), UHDMovies and VegaMovies. Their manifest entries and provider scripts are preserved in this update.
+The Movie/TV catalogue is unchanged: 4KHDHub, Bingr, Bollyflix, Cinevood, Freekz, HDHub4u, Movy, NetMirror (Net77), UHDMovies and VegaMovies. Their manifest entries and provider scripts are preserved.
 
-## Anime catalogue — Animadroid ports
+## Anime catalogue
 
-All six anime implementations derive from borovas-dev/animadroid, upstream commit f741f97f714a30cd3f02a871f7ad7cc544a199ea.
+The six active plugin adapters are HiAnime, KickAssAnime, AnimeParadise, Shinden, AniLibria and AnimeFire. They use AniList identity and preserve provider-specific episode selection and source resolution. HiAnime and KickAssAnime expose separate episode-specific Japanese SUB and English DUB server/locale requests. RAW must inspect the exact requested episode's candidate set; a mode from a previous episode must never be reused.
 
-| Provider | Main workflow | Language / mode |
+The app still contains older native-only anime scraper implementations (including AnimeOnsen, Animenosub, Anikage, AniLight, AnimeSalt and DesiDub). They are not removed by this release: they are legacy/dormant implementations pending individual JavaScript parity ports and real-device verification. Do not delete those native sources until each replacement has passed provider-by-provider parity checks.
+
+## Manga and novel reader catalogue
+
+| Provider | Actions | Notes |
 |---|---|---|
-| HiAnime (hianime) | Search and episode-list API, sub/dub servers, Zoko decoding, HLS and subtitles | Japanese sub / English dub |
-| KickAssAnime (kickassanime) | JSON search, paginated language-specific episodes, cat-player manifest, HLS audio renditions and WebVTT | Japanese sub / English dub |
-| AnimeParadise (animeparadise) | Search/details/episode API, stream token, HLS parsing and subtitles | Sub-only |
-| Shinden (shinden) | Episode pagination, player-load/show sequence with five-second delay, Polish track ranking and six host extractors | Polish |
-| AniLibria (anilibria) | Official release API, exact episode ordinal and observed HLS qualities | Russian, sub-only |
-| AnimeFire (animefire) | v3 API, season-aware episodes, legendado/dublado selection and HLS extraction | Brazilian Portuguese; beta |
+| MangaK | search, details, chapterPages | Next.js title/chapter metadata and page images |
+| MangaFreak | search, details, chapterPages | HTML catalogue, chapter list and image reader |
+| NovelBuddy | search, details, chapterContent | API-backed novel metadata and text chapters |
 
-The AniKoto and AnimeCube implementations have been removed. The previous HiAnime code has been replaced in-place while retaining the hianime ID.
+These are ports of the RAW native provider behaviour, not byte-for-byte Kotlin translations. Provider endpoints and returned schemas can change; a plugin being enabled does not guarantee upstream availability.
 
-## Port and compatibility notes
+## Compatibility and security
 
-These are behavioral Kotlin-to-JavaScript ports, not byte-for-byte translations. Provider endpoints, parsing, request headers, episode selection, source resolution, language selection and subtitle extraction are retained where RAW's QuickJS host bridge provides equivalent capabilities.
+The reader entrypoint is additive. Existing Movie/TV and Anime `getStreams` scripts continue to load through the same QuickJS engine and repository. Reader plugins are registered only for the declared media type and are isolated from video provider resolution.
 
-Animadroid's full-screen interactive Cloudflare challenge flow is Android UI functionality not available inside RAW's standalone QuickJS provider. The ports detect the challenge and fail closed; they do not automate CAPTCHA or bypass access controls. Skip and UI metadata is not fabricated where RAW's stream-candidate/player interface cannot represent it. AnimeFire remains beta as upstream did.
-
-A provider marked enabled can be invoked by RAW; that does not guarantee current upstream availability or successful real-device MPV playback.
-
-## Attribution and license
-
-The anime derivative works are distributed under GPL-3.0. The upstream source commit, attributions and compatibility boundary are documented in providers/anime/NOTICE.md. The complete license text is in LICENSE and providers/anime/LICENSE. Retained native support modules and other third-party components remain subject to their applicable notices and terms.
+Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose qualities, audio and subtitle options observed from provider responses, manifests or actual MPV tracks.
 
 ## Manifest
 
-manifest.json is the authoritative catalogue consumed by RAW:
+`manifest.json` is the authoritative catalogue consumed by RAW:
 https://raw.githubusercontent.com/prasadshirke206-bit/RAW-Plugins/main/manifest.json
 
-## Security and stream quality
+## Attribution and licensing
 
-Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose quality, audio and subtitle options observed from source responses, manifests or actual MPV tracks.
+The Animadroid-derived anime adapters are distributed under GPL-3.0. Their upstream source commit and attribution are documented in providers/anime/NOTICE.md. The Manga/Novel ports are adapted from RAW's native provider implementations and remain subject to the source projects and applicable terms.
