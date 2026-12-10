@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 const movieProviderDir = path.join(root, "providers", "movie-tv");
 const animeProviderDir = path.join(root, "providers", "anime");
-const expectedAnime = ["anilibria", "animefire", "animeonsen", "animeparadise", "hianime", "kickassanime", "shinden"];
+const expectedAnime = ["anilibria", "animefire", "animeonsen", "animenosub", "animeparadise", "hianime", "kickassanime", "shinden"];
 
 test("manifest preserves the TMDB movie and TV runtime contract", () => {
   assert.deepEqual(manifest.runtime.callArguments, ["tmdbId", "mediaType", "season", "episode"]);
@@ -58,7 +58,7 @@ test("Movie/TV catalogue entries remain unchanged", () => {
   }
 });
 
-test("anime provider catalogue includes six Animadroid ports and the native-token AnimeOnsen port", () => {
+test("anime provider catalogue includes Animadroid ports and RAW-native AnimeOnsen/Animenosub adapters", () => {
   const anime = manifest.providers.filter(provider => provider.supportedTypes.includes("anime"));
   assert.deepEqual(anime.map(provider => provider.id).sort(), expectedAnime.slice().sort());
   for (const provider of anime) {
