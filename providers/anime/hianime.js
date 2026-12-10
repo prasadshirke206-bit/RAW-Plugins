@@ -423,3 +423,4 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   }catch(e){console.warn('[HiAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
+module.exports.__test={hianimeParseAudioRenditions:hianimeParseAudioRenditions};
