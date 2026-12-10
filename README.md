@@ -25,7 +25,7 @@ The Movie/TV catalogue is unchanged: 4KHDHub, Bingr, Bollyflix, Cinevood, Freekz
 
 ## Anime catalogue — Animadroid ports and RAW-native adapters
 
-Six anime implementations derive from borovas-dev/animadroid, upstream commit f741f97f714a30cd3f02a871f7ad7cc544a199ea. AnimeOnsen is a separate RAW-native adapter and is not derived from that project.
+Six anime implementations derive from borovas-dev/animadroid, upstream commit f741f97f714a30cd3f02a871f7ad7cc544a199ea. AnimeOnsen and Animenosub are separate RAW-native adapters and are not derived from that project.
 
 | Provider | Main workflow | Language / mode |
 |---|---|---|
@@ -36,7 +36,7 @@ Six anime implementations derive from borovas-dev/animadroid, upstream commit f7
 | AniLibria (anilibria) | Official release API, exact episode ordinal and observed HLS qualities | Russian, sub-only |
 | AnimeFire (animefire) | v3 API, season-aware episodes, legendado/dublado selection and HLS extraction. Upstream beta status retained | Brazilian Portuguese; beta |
 
-The AniKoto and AnimeCube implementations have been removed. The previous HiAnime code has been replaced in-place while retaining the hianime ID. AnimeOnsen obtains its short-lived bearer from RAW's native token manager; its client credential is not embedded in this repository.
+The AniKoto and AnimeCube implementations have been removed. The previous HiAnime code has been replaced in-place while retaining the hianime ID. AnimeOnsen obtains its short-lived bearer from RAW's native token manager; its client credential is not embedded in this repository. Animenosub runs its search, episode lookup and extractor workflow in one isolated QuickJS invocation so the host's per-invocation cookie session is reused across its requests.
 
 ## Content catalogue — manga and novels
 
@@ -56,7 +56,7 @@ These are behavioral Kotlin-to-JavaScript ports, not byte-for-byte translations.
 
 Animadroid's full-screen interactive Cloudflare challenge flow is Android UI functionality not available inside RAW's standalone QuickJS provider. The ports detect the challenge and fail closed; they do not automate CAPTCHA or bypass access controls. Skip and UI metadata is not fabricated where RAW's stream-candidate/player interface cannot represent it. AnimeFire remains beta as upstream did.
 
-A provider marked enabled can be invoked by RAW; that does not guarantee current upstream availability or successful real-device playback. AnimeOnsen stream resolution is now available as a JavaScript provider, with its expiring bearer supplied by the native Android token manager. Animenosub remains on its native Kotlin implementation: its cookie-bound search/session and multiple embed-extractor paths have not yet been ported with full parity, so it has deliberately not been added to the JS manifest.
+A provider marked enabled can be invoked by RAW; that does not guarantee current upstream availability or successful real-device playback. AnimeOnsen stream resolution is available as a JavaScript provider, with its expiring bearer supplied by the native Android token manager. Animenosub has a JavaScript port of the current native title search, exact episode lookup, AJAX server discovery and six extractor families. The native Kotlin implementations remain in the APK as compatibility fallbacks for search/details and as a reference until real-device playback parity is confirmed; the plugin does not automate interactive challenges or bypass access controls.
 
 ## Attribution and license
 
@@ -74,8 +74,8 @@ https://raw.githubusercontent.com/prasadshirke206-bit/RAW-Plugins/main/content-m
 
 Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose quality, audio and subtitle options observed from source responses, manifests or actual MPV tracks.
 
-## Episode-level Japanese SUB / English DUB behaviour (1.10.0)
+## Episode-level Japanese SUB / English DUB behaviour (1.11.1)
 
 HiAnime and KickAssAnime accept a host request with translationMode: "both". Each provider resolves title identity and the relevant episode catalogue once, then independently attempts the exact requested episode's Japanese and English presentation. A provider must omit a lane when the exact episode has no matching source; episode catalogue counts are never treated as a contiguous DUB prefix. HiAnime can fall back to another configured server only within the same data-type (SUB stays SUB; DUB stays DUB).
 
-This reduces duplicated search/episode-list work in RAW's dual-mode provider path. KickAssAnime also supports its cat-player manifests and the native VidStreaming, DuckStream and BirdStream encrypted source-response workflows; provider servers are resolved with bounded concurrency. It does not guarantee that an upstream source is online or that a returned URL will pass device playback validation.
+This reduces duplicated search/episode-list work in RAW's dual-mode provider path. KickAssAnime also supports its cat-player manifests and the native VidStreaming, DuckStream and BirdStream encrypted source-response workflows; provider servers are resolved with bounded concurrency. Animenosub emits a SUB or DUB lane only from an unambiguous explicit server label; `Hindi Sub` is not treated as Hindi audio. Other language names are not fabricated as supported RAW SUB/DUB lanes. It does not guarantee that an upstream source is online or that a returned URL will pass device playback validation.
