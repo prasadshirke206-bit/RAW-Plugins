@@ -314,7 +314,8 @@ async function hianimeEpisodes(anime,mode,ctx){
   var preferred=episodes.filter(function(e){return e.href.indexOf('/watch/'+anime.id+'?ep=')>=0;});
   if(!preferred.length)preferred=episodes.filter(function(e){return e.href.indexOf('/watch/')>=0&&e.href.indexOf('?ep=')>=0;});
   var seen={};episodes=preferred.filter(function(e){if(seen[e.id])return false;seen[e.id]=1;return true;}).sort(function(a,b){return (Number(a.number)||Infinity)-(Number(b.number)||Infinity);});
-  if(mode==='dub'&&anime.dubEpisodes>0)episodes=episodes.slice(0,anime.dubEpisodes);
+  // Catalogue dubEpisodes is an aggregate count, not proof that the first N episodes are dubbed.
+  // Keep the complete episode list and let the exact episode's server endpoint decide availability.
   return episodes;
 }
 function hianimeBase64Bytes(s){var clean=String(s||'').trim().replace(/-/g,'+').replace(/_/g,'/').replace(/=+$/,'');while(clean.length%4)clean+='=';var bin=atob(clean),arr=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);return arr;}
@@ -329,8 +330,16 @@ function hianimeParseConfig(text){
 }
 async function hianimeGetEmbedUrl(base,episodeId,mode,ctx){
   var body=await rawRequestText(base+'/api/theme/episode/servers?episodeId='+encodeURIComponent(episodeId),{headers:{'User-Agent':RAW_UA,'Referer':base+'/','Accept':'application/json, */*'}});
-  var $=cheerio.load(hianimeHtmlPayload(body)),type=mode==='dub'?'dub':'sub',hash='';
-  $('.server-item[data-type="'+type+'"]').each(function(i,el){if(String($(el).attr('data-server-name')||'')===String(ctx.hianimeServerName||HIANIME_SERVER_NAME))hash=String($(el).attr('data-hash')||'');});
+  var $=cheerio.load(hianimeHtmlPayload(body)),type=mode==='dub'?'dub':'sub',preferred='',fallback='';
+  // Prefer the configured server, but fall back only to another server of the SAME mode.
+  // Never convert a SUB source into a DUB result or vice versa.
+  $('.server-item[data-type="'+type+'"]').each(function(i,el){
+    var hash=String($(el).attr('data-hash')||'');
+    if(!hash)return;
+    if(String($(el).attr('data-server-name')||'')===String(ctx.hianimeServerName||HIANIME_SERVER_NAME))preferred=hash;
+    if(!fallback)fallback=hash;
+  });
+  var hash=preferred||fallback;
   if(!hash)return null;
   try{return new TextDecoder().decode(hianimeBase64Bytes(hash)).trim();}catch(_){return null;}
 }
@@ -352,9 +361,17 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
     var ctx=rawEnsureAnimeRequest(rawContext(extraArgs),anilistId,episode);if(mediaType!=='anime'||!/^[0-9]+$/.test(String(ctx.anilistId||anilistId||'')))return [];
     var epNumber=rawEpisodeNumber(ctx);if(!epNumber)return [];
     var selected=await hianimeSelect(ctx);if(!selected)return [];
-    var mode=rawIsDub(ctx)?'dub':'sub',episodes=await hianimeEpisodes(selected,mode,ctx),matches=episodes.filter(function(e){return rawSameEpisode(e.number,epNumber);});
+    var requested=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();
+    var modes=(requested==='both'||requested==='all'||requested==='sub+dub'||requested==='sub-dub')?['sub','dub']:[rawIsDub(ctx)?'dub':'sub'];
+    var episodes=await hianimeEpisodes(selected,'both',ctx),matches=episodes.filter(function(e){return rawSameEpisode(e.number,epNumber);});
     if(matches.length!==1)return [];
-    var sources=await hianimeStreams(selected,matches[0],mode,ctx);
+    var sources=[];
+    // One title search and one episode-list request serve both presentation modes.
+    // A missing DUB endpoint is normal and must not hide an otherwise valid SUB result.
+    for(var i=0;i<modes.length;i++){
+      try{sources=sources.concat(await hianimeStreams(selected,matches[0],modes[i],ctx));}
+      catch(modeError){console.warn('[HiAnime] '+modes[i]+' lane unavailable: '+(modeError&&modeError.message||modeError));}
+    }
     return rawMakeCandidates(ctx,sources,PROVIDER_NAME,epNumber,selected.title+' - Episode '+epNumber);
   }catch(e){console.warn('[HiAnime] '+(e&&e.message||e));return [];}
 }
