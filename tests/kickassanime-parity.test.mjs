@@ -22,5 +22,5 @@ test("KickAssAnime resolves exact locale-specific episode IDs and keeps SUB/DUB 
   assert.match(source, /kaaEpisodesForLanguage/);
   assert.match(source, /translationMode==='dub'/);
   assert.match(source, /requested==='both'/);
-  assert.match(source, /matches\.filter/);
+  assert.match(source, /episodes\.filter/);
 });
