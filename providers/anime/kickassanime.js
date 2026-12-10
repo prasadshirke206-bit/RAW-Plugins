@@ -391,7 +391,6 @@ async function kaaResolveServer(server,lang,base){
     if(!rawIsHttps(manifest))return [];
     var manifestType=/\.m3u8(?:[?#]|$)/i.test(manifest)?'m3u8':'mpd';
     var headers={'Referer':finalUrl,'Origin':'https://'+playerHost,'User-Agent':KAA_PLAYER_UA};
-    var externalAudio=[];
     var availableAudioLanguages=[];
     if(manifestType==='m3u8'){
       var master;
