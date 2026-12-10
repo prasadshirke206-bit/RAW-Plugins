@@ -1,0 +1,20 @@
+{
+  "name": "RAW Content Providers",
+  "id": "raw-content-plugins",
+  "version": "1.0.0",
+  "manifestVersion": 1,
+  "description": "Separate QuickJS content-provider catalogue for manga and novels. It does not replace the stream-provider manifest.",
+  "app": { "id": "com.unfilteredraw.app", "minimumVersion": "1.0.0" },
+  "runtime": {
+    "engine": "QuickJS",
+    "apiVersion": 1,
+    "entrypoint": "module.exports[method](request)",
+    "requestContext": "globalThis.__CALL_ARGS__",
+    "methods": ["search", "getDetails", "getDetailsBase", "getChapters", "getChapterPages", "getChapterContent"]
+  },
+  "providers": [
+    { "id": "mangak", "name": "MangaK", "version": "1.0.0", "mediaType": "manga", "filename": "providers/content/mangak.js", "methods": ["search", "getDetails", "getChapterPages"], "enabled": true },
+    { "id": "mangafreak", "name": "MangaFreak", "version": "1.0.0", "mediaType": "manga", "filename": "providers/content/mangafreak.js", "methods": ["search", "getDetails", "getChapterPages"], "enabled": true },
+    { "id": "novelbuddy", "name": "NovelBuddy", "version": "1.0.0", "mediaType": "novel", "filename": "providers/content/novelbuddy.js", "methods": ["search", "getDetails", "getDetailsBase", "getChapters", "getChapterContent"], "enabled": true }
+  ]
+}
