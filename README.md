@@ -74,7 +74,7 @@ https://raw.githubusercontent.com/prasadshirke206-bit/RAW-Plugins/main/content-m
 
 Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose quality, audio and subtitle options observed from source responses, manifests or actual MPV tracks.
 
-## Episode-level Japanese SUB / English DUB behaviour (1.11.1)
+## Episode-level Japanese SUB / English DUB behaviour (1.12.1)
 
 HiAnime and KickAssAnime accept a host request with translationMode: "both". Each provider resolves title identity and the relevant episode catalogue once, then independently attempts the exact requested episode's Japanese and English presentation. A provider must omit a lane when the exact episode has no matching source; episode catalogue counts are never treated as a contiguous DUB prefix. A returned mode label is still only a provider declaration: RAW's HLS preflight must positively verify English audio before adding DUB to the UI, and MPV must expose a labelled English track at startup. An unlabeled native AAC track is not silently promoted to DUB. HiAnime can fall back to another configured server only within the same data-type (SUB stays SUB; DUB stays DUB).
 
