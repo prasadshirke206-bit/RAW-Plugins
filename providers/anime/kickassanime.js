@@ -404,15 +404,7 @@ async function kaaResolveServer(server,lang,base){
       // KickAssAnime's DUB is a separate English audio rendition. The en-US episode
       // locale alone is not proof; omit this DUB lane unless the master advertises it.
       if(lang==='en-US'&&!requestedAudio)return [];
-      if(requestedAudio){
-        var language=lang==='en-US'?'en':'ja';
-        externalAudio.push({
-          url:requestedAudio,language:language,
-          title:language==='en'?'English':'Japanese',
-          headers:headers,isDefault:true,autoSelect:true
-        });
-        availableAudioLanguages.push(language);
-      }
+      if(requestedAudio)availableAudioLanguages.push(lang==='en-US'?'en':'ja');
     }
     return [{
       url:manifest,type:manifestType,quality:'Auto',headers:headers,
