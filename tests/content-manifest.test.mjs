@@ -32,6 +32,10 @@ for (const provider of manifest.providers) {
     const context = vm.createContext({
       module,
       exports: module.exports,
+      require(name) {
+        if (name !== "cheerio") throw new Error("Unexpected module: " + name);
+        return { load() { throw new Error("Cheerio must not run during module-load tests"); } };
+      },
       URL,
       console: { log() {}, warn() {}, error() {} },
       fetch: async () => { throw new Error("Network must not run during module-load tests"); },
