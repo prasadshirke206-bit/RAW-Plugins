@@ -315,20 +315,152 @@ function kaaAudioRendition(master,masterUrl,languages){
   }
   return null;
 }
+var KAA_PLAYER_UA='Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36';
+function kaaFixUrl(value,base){
+  var raw=String(value||'').trim().replace(/\\\\\\//g,'/');
+  if(!raw)return '';
+  try{return new URL(raw,base).href;}catch(_){return /^https:\/\//i.test(raw)?raw:'';}
+}
+function kaaHexBytes(value){
+  var hex=String(value||'').trim();
+  if(hex.length%2||!/^[0-9a-f]*$/i.test(hex))throw new Error('Invalid KAA hex payload');
+  var bytes=new Uint8Array(hex.length/2);
+  for(var i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.slice(i*2,i*2+2),16);
+  return bytes;
+}
+function kaaBytesHex(bytes){
+  var out='';
+  for(var i=0;i<bytes.length;i++)out+=('0'+bytes[i].toString(16)).slice(-2);
+  return out;
+}
+async function kaaSha1(value){
+  var bytes=new TextEncoder().encode(String(value));
+  var digest=await crypto.subtle.digest('SHA-1',bytes);
+  return kaaBytesHex(new Uint8Array(digest));
+}
+async function kaaDecryptAesCbc(cipherHex,keyHex,ivHex){
+  var key=await crypto.subtle.importKey('raw',kaaHexBytes(keyHex),{name:'AES-CBC'},false,['decrypt']);
+  var clear=await crypto.subtle.decrypt({name:'AES-CBC',iv:kaaHexBytes(ivHex)},key,kaaHexBytes(cipherHex));
+  return new TextDecoder().decode(new Uint8Array(clear));
+}
+function kaaSubtitleTracks(page,playerUrl){
+  var regex=/"language":\\[\\d+,"([^"]*)"\\][^}]+?"name":\\[\\d+,"([^"]*)"\\][^}]+?"src":\\[\\d+,"([^"]+)"\\]/g;
+  var out=[],match;
+  while((match=regex.exec(String(page||'')))!==null){
+    var url=kaaFixUrl(match[3].replace(/\\\\\\//g,'/'),playerUrl);
+    if(rawIsHttps(url))out.push({url:url,lang:match[1]||match[2]||'und',label:match[2]||match[1]||'Subtitle',format:/\\.srt(?:[?#]|$)/i.test(url)?'srt':'vtt'});
+  }
+  return out.filter(function(item,index,all){return all.findIndex(function(other){return other.url===item.url;})===index;});
+}
+function kaaOldServerConfig(name){
+  var server=String(name||'').trim().toLowerCase();
+  if(server==='vidstreaming')return {parameter:'id',key:'e13d38099bf562e8b9851a652d2043d3',order:['IP','USERAGENT','ROUTE','MID','TIMESTAMP','KEY'],timed:true};
+  if(server==='duckstream')return {parameter:'mid',key:'4504447b74641ad972980a6b8ffd7631',order:['IP','USERAGENT','ROUTE','MID','TIMESTAMP','KEY'],timed:true};
+  if(server==='birdstream')return {parameter:'id',key:'4b14d0ff625163e3c9a7c47926484bf2',order:['IP','USERAGENT','ROUTE','MID','KEY'],timed:false};
+  return null;
+}
+async function kaaResolveServer(server,lang,base){
+  var sourceUrl=kaaFixUrl(server&&server.src,base);
+  if(!sourceUrl)return [];
+  var finalUrl=sourceUrl;
+  try{
+    var initial=new URL(sourceUrl);
+    if(initial.pathname.toLowerCase().includes('/vast')){initial.pathname='/cat-player/player';finalUrl=initial.href;}
+  }catch(_){}
+  var origin;
+  try{origin=new URL(finalUrl).origin;}catch(_){return [];}
+  var headers={'Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8','Referer':base+'/','Origin':base,'User-Agent':KAA_PLAYER_UA};
+  var html;
+  try{html=await rawRequestText(finalUrl,{headers:headers});}catch(error){console.warn('[KickAssAnime] server page failed '+String(server.name||'')+': '+(error&&error.message||error));return [];}
+  var clean=String(html||'').replace(/&quot;/g,'"');
+  var manifestMatch=/"manifest":\\[0,"([^"]+)"\\]/.exec(clean);
+  if(manifestMatch){
+    var manifest=kaaFixUrl(manifestMatch[1].replace(/\\\\\\//g,'/'),finalUrl);
+    if(!rawIsHttps(manifest))return [];
+    return [{
+      url:manifest,type:/\\.m3u8(?:[?#]|$)/i.test(manifest)?'m3u8':'mpd',quality:'Auto',
+      headers:{'Referer':origin+'/','Origin':origin,'User-Agent':KAA_PLAYER_UA},
+      subtitles:kaaSubtitleTracks(clean,finalUrl),name:'KickAssAnime '+String(server.name||'Server'),
+      language:lang==='en-US'?'en':'ja'
+    }];
+  }
+  var config=kaaOldServerConfig(server&&server.name);
+  if(!config||!clean.includes("cid: '"))return [];
+  var match=/cid:\\s*'([^']+)'/.exec(clean);
+  if(!match)return [];
+  var cidText;
+  try{cidText=new TextDecoder().decode(kaaHexBytes(match[1]));}catch(_){return [];}
+  var cid=cidText.split('|');
+  if(cid.length<2)return [];
+  var host;
+  try{host=new URL(finalUrl).host;}catch(_){return [];}
+  var mediaId;
+  try{mediaId=new URL(finalUrl).searchParams.get(config.parameter);}catch(_){return [];}
+  if(!mediaId)return [];
+  var route=String(cid[1]).replace('player.php','source.php');
+  var timestamp=String(Math.floor(Date.now()/1000)+60);
+  var keyText;
+  try{keyText=new TextDecoder().decode(kaaHexBytes(config.key));}catch(_){keyText='';}
+  var signatureInput=config.order.map(function(part){
+    if(part==='IP')return cid[0];
+    if(part==='USERAGENT')return KAA_PLAYER_UA;
+    if(part==='ROUTE')return route;
+    if(part==='MID')return mediaId;
+    if(part==='TIMESTAMP')return timestamp;
+    if(part==='KEY')return keyText;
+    return '';
+  }).join('');
+  var signature=await kaaSha1(signatureInput);
+  var endpoint='https://'+host+route+'?'+config.parameter+'='+encodeURIComponent(mediaId)+(config.timed?'&e='+timestamp:'')+'&s='+signature;
+  var encrypted;
+  try{
+    encrypted=await rawRequestText(endpoint,{headers:{'Referer':finalUrl,'Origin':'https://'+host,'Accept':'*/*','User-Agent':KAA_PLAYER_UA}});
+  }catch(error){console.warn('[KickAssAnime] legacy source request failed '+String(server.name||'')+': '+(error&&error.message||error));return [];}
+  var payload=String(encrypted||'').substringAfter(':').replace(/^["']?/,'').replace(/["']?$/,'').replace(/\\\\/g,'');
+  var payloadMatch=/:["']?([0-9a-f]+:[0-9a-f]+)["']?/i.exec(String(encrypted||''));
+  if(payloadMatch)payload=payloadMatch[1];
+  var parts=payload.split(':');
+  if(parts.length<2)return [];
+  var clear;
+  try{clear=await kaaDecryptAesCbc(parts[0],config.key,parts[1]);}catch(error){console.warn('[KickAssAnime] legacy AES decrypt failed '+String(server.name||'')+': '+(error&&error.message||error));return [];}
+  var data;
+  try{data=JSON.parse(clear);}catch(_){return [];}
+  var hls=kaaFixUrl(data.hls,finalUrl),dash=kaaFixUrl(data.dash,finalUrl),media=hls||dash;
+  if(!rawIsHttps(media))return [];
+  var subtitles=Array.isArray(data.subtitles)?data.subtitles.map(function(item){
+    var url=kaaFixUrl(item&&item.src,finalUrl);
+    if(!rawIsHttps(url))return null;
+    var language=String(item.language||item.name||'und');
+    return {url:url,lang:language,label:String(item.name||language),format:/\\.srt(?:[?#]|$)/i.test(url)?'srt':'vtt'};
+  }).filter(Boolean):[];
+  return [{
+    url:media,type:hls?'m3u8':'mpd',quality:'Auto',
+    headers:{'Referer':origin+'/','Origin':origin,'User-Agent':KAA_PLAYER_UA},
+    subtitles:subtitles,name:'KickAssAnime '+String(server.name||'Server'),language:lang==='en-US'?'en':'ja'
+  }];
+}
+async function kaaResolveServers(servers,lang,base){
+  var queue=(Array.isArray(servers)?servers:[]).filter(function(server){return server&&server.src;});
+  var output=[],cursor=0;
+  async function worker(){
+    while(cursor<queue.length){
+      var index=cursor++;
+      try{var found=await kaaResolveServer(queue[index],lang,base);if(Array.isArray(found))output.push.apply(output,found);}
+      catch(error){console.warn('[KickAssAnime] extractor error: '+(error&&error.message||error));}
+    }
+  }
+  var workers=[];
+  for(var i=0;i<Math.min(3,queue.length);i++)workers.push(worker());
+  await Promise.all(workers);
+  return output.filter(function(item,index,all){return all.findIndex(function(other){return other.url===item.url&&other.language===item.language;})===index;});
+}
 async function kaaStreams(anime,ep,ctx){
   var base=anime.base||kaaBases(ctx)[0],show=kaaSegment(anime.id),epId=kaaSegment(ep.id);
-  var episode=await rawRequestJson(base+'/api/show/'+show+'/episode/'+epId,{headers:{'User-Agent':RAW_UA,'Accept':'application/json, */*','Referer':base+'/'} });
-  var lang=ep.translationMode==='dub'?KAA_LANG_DUB:KAA_LANG_SUB;
-  if(lang===KAA_LANG_DUB&&episode.language&&episode.language!==KAA_LANG_DUB)return [];
-  var servers=Array.isArray(episode.servers)?episode.servers:[],server=servers.find(function(s){return String(s.src||'').indexOf('/cat-player/player')>=0&&String(s.src||'').indexOf('type=dash')<0;});
-  if(!server||!server.src)return [];
-  var playerUrl=new URL(server.src),origin=playerUrl.origin,headers={'Origin':origin,'Referer':origin+'/','User-Agent':RAW_UA};
-  var page=(await rawRequestText(server.src,{headers:headers})).replace(/&quot;/g,'"'),match=/"manifest":\[0,"([^"]+)"\]/.exec(page);
-  var manifest=match&&match[1]?match[1].replace(/\\\//g,'/'):' ';manifest=String(manifest).trim();if(!rawIsHttps(manifest))return [];
-  var master=await rawRequestText(manifest,{headers:headers}),parsed=rawParseHlsMaster(master,manifest);if(!parsed.variants.length)return [];
-  if(lang===KAA_LANG_DUB){if(!kaaAudioRendition(master,manifest,['eng','en']))return [];}
-  else { kaaAudioRendition(master,manifest,['jpn','ja']); }
-  return [{url:manifest,type:'m3u8',quality:'Auto',headers:headers,subtitles:kaaSubtitleTracks(page),name:PROVIDER_NAME+' '+(lang===KAA_LANG_DUB?'Dub':'Sub'),language:lang===KAA_LANG_DUB?'en':'ja'}];
+  var episode=await rawRequestJson(base+'/api/show/'+show+'/episode/'+epId,{headers:{'User-Agent':RAW_UA,'Accept':'application/json, */*','Referer':base+'/'}});
+  var lang=ep.translationMode==='dub'?'en-US':'ja-JP';
+  if(episode.language&&episode.language!==lang)return [];
+  var servers=Array.isArray(episode.servers)?episode.servers:[];
+  return await kaaResolveServers(servers,lang,base);
 }
 async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   try{
