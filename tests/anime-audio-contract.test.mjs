@@ -44,7 +44,7 @@ test("KickAssAnime only returns the requested real master audio rendition", () =
     "https://media.example/audio/en/index.m3u8");
   assert.equal(kaaAudioRendition(master, "https://media.example/master.m3u8", ["jpn", "ja"]),
     "https://media.example/audio/ja/index.m3u8");
-  const japaneseOnly = master.replace(/,#?EXT-X-MEDIA:TYPE=AUDIO[^\n]+English[^\n]+\n?/, "");
+  const japaneseOnly = master.split("\n").filter(line => !line.includes('NAME="English"')).join("\n");
   assert.equal(kaaAudioRendition(japaneseOnly, "https://media.example/master.m3u8", ["eng", "en"]), null);
 });
 
