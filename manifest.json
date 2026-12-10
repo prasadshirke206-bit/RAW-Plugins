@@ -1,9 +1,9 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.9.0",
+  "version": "2.0.0",
   "manifestVersion": 1,
-  "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime.",
+  "description": "Official JavaScript providers for RAW video, anime, manga and novel sources.",
   "app": {
     "id": "com.unfilteredraw.app",
     "minimumVersion": "1.0.0"
@@ -35,6 +35,20 @@
         "episodeNumber"
       ],
       "identityResolution": "Host-validated provider slug mapping or unique exact title-alias match"
+    },
+    "contentCallContract": {
+      "identity": "Source-specific content identity, provided by RAW host",
+      "requestContext": "globalThis.__CALL_ARGS__",
+      "arguments": "Single JSON object",
+      "entrypoints": [
+        "search",
+        "getDetails",
+        "getChapterPages",
+        "getChapterContent",
+        "getPopular",
+        "getLatest"
+      ],
+      "note": "Content entrypoints are additive; getStreams and the existing TMDB/AniList stream contracts remain unchanged."
     }
   },
   "providers": [
@@ -436,6 +450,73 @@
       "filename": "providers/anime/animefire.js",
       "enabled": true,
       "hasSettings": false
+    },
+    {
+      "id": "mangak",
+      "name": "MangaK",
+      "description": "Manga search, metadata, chapter index and page-image reader port.",
+      "version": "1.0.0",
+      "author": "RAW port",
+      "supportedTypes": [
+        "manga"
+      ],
+      "filename": "providers/manga/mangak.js",
+      "enabled": true,
+      "hasSettings": false,
+      "contentLanguage": [
+        "ja",
+        "en"
+      ],
+      "entrypoints": [
+        "search",
+        "getDetails",
+        "getChapterPages"
+      ]
+    },
+    {
+      "id": "mangafreak",
+      "name": "MangaFreak",
+      "description": "Manga search, metadata, chapter list and page-image reader port.",
+      "version": "1.0.0",
+      "author": "RAW port",
+      "supportedTypes": [
+        "manga"
+      ],
+      "filename": "providers/manga/mangafreak.js",
+      "enabled": true,
+      "hasSettings": false,
+      "contentLanguage": [
+        "ja",
+        "en"
+      ],
+      "entrypoints": [
+        "search",
+        "getDetails",
+        "getChapterPages"
+      ]
+    },
+    {
+      "id": "novelbuddy",
+      "name": "NovelBuddy",
+      "description": "Novel search, popular/latest catalogues, details, chapter index and chapter content.",
+      "version": "1.0.0",
+      "author": "RAW port",
+      "supportedTypes": [
+        "novel"
+      ],
+      "filename": "providers/novel/novelbuddy.js",
+      "enabled": true,
+      "hasSettings": false,
+      "contentLanguage": [
+        "en"
+      ],
+      "entrypoints": [
+        "search",
+        "getPopular",
+        "getLatest",
+        "getDetails",
+        "getChapterContent"
+      ]
     }
   ]
 }
