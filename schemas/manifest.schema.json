@@ -113,6 +113,44 @@
             }
           },
           "additionalProperties": false
+        },
+        "contentCallContract": {
+          "type": "object",
+          "required": [
+            "identity",
+            "requestContext",
+            "arguments",
+            "entrypoints"
+          ],
+          "properties": {
+            "identity": {
+              "type": "string"
+            },
+            "requestContext": {
+              "const": "globalThis.__CALL_ARGS__"
+            },
+            "arguments": {
+              "const": "Single JSON object"
+            },
+            "entrypoints": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "search",
+                  "getDetails",
+                  "getChapterPages",
+                  "getChapterContent",
+                  "getPopular",
+                  "getLatest"
+                ]
+              }
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -158,13 +196,16 @@
               "enum": [
                 "movie",
                 "tv",
-                "anime"
+                "anime",
+                "manga",
+                "manhwa",
+                "novel"
               ]
             }
           },
           "filename": {
             "type": "string",
-            "pattern": "^providers/(movie-tv|anime)/[A-Za-z0-9._-]+\\.js$"
+            "pattern": "^providers/(movie-tv|anime|manga|novel)/[A-Za-z0-9._-]+\\.js$"
           },
           "enabled": {
             "type": "boolean"
@@ -205,6 +246,20 @@
               }
             },
             "additionalProperties": false
+          },
+          "entrypoints": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "search",
+                "getDetails",
+                "getChapterPages",
+                "getChapterContent",
+                "getPopular",
+                "getLatest"
+              ]
+            }
           }
         },
         "additionalProperties": false
