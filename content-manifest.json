@@ -1,7 +1,7 @@
 {
   "name": "RAW Content Providers",
   "id": "raw-content-plugins",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manifestVersion": 1,
   "description": "Separate QuickJS content-provider catalogue for manga and novels. It does not replace the stream-provider manifest.",
   "app": {
@@ -28,7 +28,7 @@
     {
       "id": "mangak",
       "name": "MangaK",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "mediaType": "manga",
       "filename": "providers/content/mangak.js",
       "methods": [
@@ -41,7 +41,7 @@
     {
       "id": "mangafreak",
       "name": "MangaFreak",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "mediaType": "manga",
       "filename": "providers/content/mangafreak.js",
       "methods": [
@@ -54,7 +54,7 @@
     {
       "id": "novelbuddy",
       "name": "NovelBuddy",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "mediaType": "novel",
       "filename": "providers/content/novelbuddy.js",
       "methods": [
