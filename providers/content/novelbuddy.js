@@ -65,6 +65,16 @@ async function getDetailsBase({ id }) {
     detail = response && (response.title || response);
   } catch (_) {}
   if (!detail) {
+    const titlePath = clean.replace(/^\/titles\//, '').split('/').filter(Boolean).pop() || clean;
+    const extractedId = titlePath.split('-')[0];
+    if (extractedId && extractedId !== clean) {
+      try {
+        const response = await api('/titles/' + encodeURIComponent(extractedId));
+        detail = response && (response.title || response);
+      } catch (_) {}
+    }
+  }
+  if (!detail) {
     const slug = clean.split('/').filter(Boolean).pop().toLowerCase().replace(/[^a-z0-9-]/g, '');
     if (slug) {
       const response = await api('/titles/by-slug/' + encodeURIComponent(slug) + '?include=details');
