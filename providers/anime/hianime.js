@@ -397,7 +397,6 @@ async function hianimeStreams(anime,episode,mode,ctx){
     url:cfg.master,type:'m3u8',quality:'Auto',
     headers:{'Referer':refr,'User-Agent':RAW_UA},
     subtitles:subtitles,
-    externalAudio:selectedAudio,
     availableAudioLanguages:audio.languages,
     name:PROVIDER_NAME+' '+(mode==='dub'?'Dub':'Sub'),
     language:mode==='dub'?'en':'ja'
