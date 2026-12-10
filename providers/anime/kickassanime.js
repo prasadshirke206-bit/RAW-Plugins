@@ -290,13 +290,14 @@ async function kaaEpisodesForLanguage(anime,lang,ctx,base){
 }
 async function kaaEpisodes(anime,ctx){
   var base=anime.base||kaaBases(ctx)[0],modes=kaaRequestedModes(ctx),out=[],seen={};
-  for(var i=0;i<modes.length;i++){
-    var lang=modes[i]==='dub'?KAA_LANG_DUB:KAA_LANG_SUB;
-    try{
-      var episodes=await kaaEpisodesForLanguage(anime,lang,ctx,base);
-      episodes.forEach(function(ep){var key=ep.translationMode+'|'+ep.id;if(!seen[key]){seen[key]=1;out.push(ep);}});
-    }catch(error){console.warn('[KickAssAnime] '+modes[i]+' episode list unavailable: '+(error&&error.message||error));}
-  }
+  var localized=await Promise.all(modes.map(async function(mode){
+    var lang=mode==='dub'?KAA_LANG_DUB:KAA_LANG_SUB;
+    try{return await kaaEpisodesForLanguage(anime,lang,ctx,base);}
+    catch(error){console.warn('[KickAssAnime] '+mode+' episode list unavailable: '+(error&&error.message||error));return [];}
+  }));
+  localized.forEach(function(episodes){
+    episodes.forEach(function(ep){var key=ep.translationMode+'|'+ep.id;if(!seen[key]){seen[key]=1;out.push(ep);}});
+  });
   return out.sort(function(a,b){return (Number(a.number)-Number(b.number))||a.translationMode.localeCompare(b.translationMode);});
 }
 function kaaSubtitleTracks(page){
