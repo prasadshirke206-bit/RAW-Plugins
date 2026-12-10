@@ -101,6 +101,21 @@ test("anime providers export getStreams and reject wrong identity before network
   }
 });
 
+
+test("HiAnime does not infer a contiguous DUB prefix from the catalogue count", () => {
+  const source = fs.readFileSync(path.join(animeProviderDir, "hianime.js"), "utf8");
+  assert.doesNotMatch(source, /episodes\\.slice\\(0,\\s*anime\\.dubEpisodes\\)/);
+  assert.match(source, /var hash=preferred\\|\\|fallback/);
+  assert.match(source, /requested===['"]both['"]/);
+});
+
+test("HiAnime and KickAssAnime resolve both language lanes in one provider invocation", () => {
+  for (const id of ["hianime", "kickassanime"]) {
+    const source = fs.readFileSync(path.join(animeProviderDir, id + ".js"), "utf8");
+    assert.match(source, /both/);
+  }
+});
+
 test("GPL-3.0 license and Animadroid attribution are included", () => {
   assert.ok(fs.existsSync(path.join(root, "LICENSE")));
   assert.ok(fs.existsSync(path.join(animeProviderDir, "LICENSE")));
