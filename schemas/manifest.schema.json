@@ -113,6 +113,17 @@
             }
           },
           "additionalProperties": false
+        },
+        "readerEntrypoint": {
+          "const": "dispatchReader"
+        },
+        "readerActions": {
+          "const": [
+            "search",
+            "details",
+            "chapterPages",
+            "chapterContent"
+          ]
         }
       },
       "additionalProperties": false
@@ -158,13 +169,16 @@
               "enum": [
                 "movie",
                 "tv",
-                "anime"
+                "anime",
+                "manga",
+                "manhwa",
+                "novel"
               ]
             }
           },
           "filename": {
             "type": "string",
-            "pattern": "^providers/(movie-tv|anime)/[A-Za-z0-9._-]+\\.js$"
+            "pattern": "^providers/(movie-tv|anime|manga|novel)/[A-Za-z0-9._-]+\\\\.js$"
           },
           "enabled": {
             "type": "boolean"

@@ -1,9 +1,9 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "manifestVersion": 1,
-  "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime.",
+  "description": "Official JavaScript providers for RAW movie, TV, anime, manga and novel content.",
   "app": {
     "id": "com.unfilteredraw.app",
     "minimumVersion": "1.0.0"
@@ -35,7 +35,14 @@
         "episodeNumber"
       ],
       "identityResolution": "Host-validated provider slug mapping or unique exact title-alias match"
-    }
+    },
+    "readerEntrypoint": "dispatchReader",
+    "readerActions": [
+      "search",
+      "details",
+      "chapterPages",
+      "chapterContent"
+    ]
   },
   "providers": [
     {
@@ -436,6 +443,62 @@
       "filename": "providers/anime/animefire.js",
       "enabled": true,
       "hasSettings": false
+    },
+    {
+      "id": "mangak",
+      "name": "MangaK",
+      "description": "RAW native MangaK reader port: catalogue search, Next.js title/chapter metadata and chapter image pages.",
+      "version": "1.0.0",
+      "author": "RAW native provider port",
+      "supportedTypes": [
+        "manga"
+      ],
+      "filename": "providers/manga/mangak.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [],
+      "contentLanguage": [
+        "ja",
+        "en",
+        "multi"
+      ]
+    },
+    {
+      "id": "mangafreak",
+      "name": "MangaFreak",
+      "description": "RAW native MangaFreak reader port: search, title/chapter metadata and image-page extraction.",
+      "version": "1.0.0",
+      "author": "RAW native provider port",
+      "supportedTypes": [
+        "manga"
+      ],
+      "filename": "providers/manga/mangafreak.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [],
+      "contentLanguage": [
+        "en",
+        "ja",
+        "multi"
+      ]
+    },
+    {
+      "id": "novelbuddy",
+      "name": "NovelBuddy",
+      "description": "RAW native NovelBuddy reader port: novel catalogue, title/chapter metadata and cleaned chapter text.",
+      "version": "1.0.0",
+      "author": "RAW native provider port",
+      "supportedTypes": [
+        "novel"
+      ],
+      "filename": "providers/novel/novelbuddy.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [],
+      "contentLanguage": [
+        "en",
+        "multi"
+      ]
     }
   ]
 }
