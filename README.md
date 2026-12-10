@@ -6,6 +6,8 @@ Official JavaScript provider repository for the RAW Android app. The Animadroid-
 
 - providers/movie-tv: TMDB movie and TV providers
 - providers/anime: AniList-bound Animadroid-derived JavaScript ports
+- providers/manga: Manga search, details, chapter index and page-reader plugins
+- providers/novel: Novel search, catalogue, details and chapter-content plugins
 - extractors and libraries: reusable native Android support modules
 - schemas and docs: runtime contracts and development documentation
 - tests: manifest and provider contract tests
@@ -15,6 +17,8 @@ Official JavaScript provider repository for the RAW Android app. The Animadroid-
 Movies and TV use getStreams(tmdbId, mediaType, season, episode). Identity is TMDB.
 
 Anime uses getStreams(anilistId, "anime", season, episode). Identity is AniList. Every emitted anime candidate is bound to the selected AniList ID and exact episode number. Providers use a host-validated provider mapping or a unique exact title-alias match and fail closed when identity is ambiguous. Never mix TMDB and AniList identities.
+
+Manga and novels use independent content entrypoints that receive one host-owned JSON object through globalThis.__CALL_ARGS__. Supported operations are search, getDetails, getChapterPages, getChapterContent, getPopular and getLatest. These are not stream candidates and are not passed through getStreams. RAW binds each result to the plugin's source ID and the user-selected chapter ID. The existing TMDB/AniList getStreams contracts remain unchanged.
 
 ## Movie and TV catalogue
 
@@ -34,6 +38,16 @@ All six anime implementations derive from borovas-dev/animadroid, upstream commi
 | AnimeFire (animefire) | v3 API, season-aware episodes, legendado/dublado selection and HLS extraction | Brazilian Portuguese; beta |
 
 The AniKoto and AnimeCube implementations have been removed. The previous HiAnime code has been replaced in-place while retaining the hianime ID.
+
+## Manga and novel catalogue
+
+| Provider | Operations | Content |
+|---|---|---|
+| MangaK (mangak) | search, getDetails, getChapterPages | Manga metadata, chapter index and page images |
+| MangaFreak (mangafreak) | search, getDetails, getChapterPages | Manga metadata, chapter index and page images |
+| NovelBuddy (novelbuddy) | search, getPopular, getLatest, getDetails, getChapterContent | Novel catalogue, chapter index and text content |
+
+The MangaK, MangaFreak and NovelBuddy Kotlin source integrations remain available in RAW as compatibility fallbacks while the JavaScript ports are verified on real devices. Content plugins are loaded lazily by media type; they are not registered as video stream providers.
 
 ## Port and compatibility notes
 
