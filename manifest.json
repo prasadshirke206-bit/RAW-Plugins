@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "manifestVersion": 1,
   "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime, with separate content-provider contracts planned for reading sources.",
   "app": {
@@ -319,7 +319,7 @@
       "id": "hianime",
       "name": "HiAnime",
       "description": "AniList-bound provider. Resolves SUB and DUB from the exact episode endpoint in one provider call; sparse DUB availability is evaluated per episode.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -339,7 +339,7 @@
       "id": "kickassanime",
       "name": "KickAssAnime",
       "description": "AniList-bound provider. Resolves Japanese and English locale episode lists in one provider call and exposes only exact-episode streams actually returned by each locale.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -441,7 +441,7 @@
       "id": "animeonsen",
       "name": "AnimeOnsen",
       "description": "AniList-bound anime streams; bearer token is issued by RAW's native token manager and is never embedded in the public plugin.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "RAW",
       "supportedTypes": [
         "anime"
@@ -460,7 +460,7 @@
       "id": "animenosub",
       "name": "Animenosub",
       "description": "AniList-bound exact-episode provider with site session, AJAX server discovery and native extractor-family ports. Server labels declare SUB/DUB only when explicit.",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "RAW",
       "supportedTypes": [
         "anime"
