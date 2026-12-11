@@ -396,6 +396,7 @@ async function kaaResolveServer(server,lang,base){
     var manifestType=/\.m3u8(?:[?#]|$)/i.test(manifest)?'m3u8':'mpd';
     var headers={'Referer':finalUrl,'Origin':'https://'+playerHost,'User-Agent':KAA_PLAYER_UA};
     var availableAudioLanguages=[];
+    var externalAudio=[];
     if(manifestType==='m3u8'){
       var master;
       try{master=await rawRequestText(manifest,{headers:headers});}
@@ -405,14 +406,27 @@ async function kaaResolveServer(server,lang,base){
       var requestedAudio=lang==='en-US'
         ?kaaAudioRendition(master,manifest,['eng','en'])
         :kaaAudioRendition(master,manifest,['jpn','ja']);
-      // KickAssAnime's DUB is a separate English audio rendition. The en-US episode
-      // locale alone is not proof; omit this DUB lane unless the master advertises it.
+      // KickAssAnime's locale endpoint alone is not proof. Require the exact
+      // episode's advertised language rendition, then hand its URL and headers
+      // to MPV as an explicit audio track so it does not depend on HLS auto-selection.
       if(lang==='en-US'&&!requestedAudio)return [];
-      if(requestedAudio)availableAudioLanguages.push(lang==='en-US'?'en':'ja');
+      if(requestedAudio){
+        var requestedLanguage=lang==='en-US'?'en':'ja';
+        availableAudioLanguages.push(requestedLanguage);
+        externalAudio.push({
+          url:requestedAudio,
+          language:requestedLanguage,
+          title:requestedLanguage==='en'?'English':'Japanese',
+          headers:headers,
+          isDefault:true,
+          autoSelect:true
+        });
+      }
     }
     return [{
       url:manifest,type:manifestType,quality:'Auto',headers:headers,
       subtitles:kaaSubtitleTracksFromPage(clean,finalUrl),
+      externalAudio:externalAudio,
       availableAudioLanguages:availableAudioLanguages,
       name:'KickAssAnime '+String(server.name||'Server'),
       language:lang==='en-US'?'en':'ja'
