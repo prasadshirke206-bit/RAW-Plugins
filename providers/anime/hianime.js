@@ -391,12 +391,25 @@ async function hianimeStreams(anime,episode,mode,ctx){
   // HiAnime's data-type=dub endpoint identifies the presentation lane, but the
   // master playlist must also advertise English audio before RAW exposes DUB.
   if(mode==='dub'&&audio.languages.indexOf('en')<0)return [];
-  var selectedAudio=audio.tracks.filter(function(track){return track.language===(mode==='dub'?'en':'ja');});
+  var streamHeaders={'Referer':refr,'User-Agent':RAW_UA};
+  var selectedAudio=audio.tracks.filter(function(track){
+    return track.language===(mode==='dub'?'en':'ja');
+  }).map(function(track){
+    return {
+      url:track.url,
+      language:track.language,
+      title:track.title,
+      headers:streamHeaders,
+      isDefault:track.isDefault,
+      autoSelect:track.autoSelect
+    };
+  });
   var subtitles=cfg.subtitles.map(function(t){return {url:t.url,lang:t.lang,format:t.format};});
   return [{
     url:cfg.master,type:'m3u8',quality:'Auto',
-    headers:{'Referer':refr,'User-Agent':RAW_UA},
+    headers:streamHeaders,
     subtitles:subtitles,
+    externalAudio:selectedAudio,
     availableAudioLanguages:audio.languages,
     name:PROVIDER_NAME+' '+(mode==='dub'?'Dub':'Sub'),
     language:mode==='dub'?'en':'ja'
