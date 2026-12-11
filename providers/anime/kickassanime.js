@@ -268,7 +268,11 @@ var KAA_LANG_SUB='ja-JP';
 var KAA_LANG_DUB='en-US';
 function kaaBases(ctx){return rawProviderBases(ctx,PROVIDER_ID,DEFAULT_BASE,'kickassanimeBaseUrl');}
 function kaaLanguage(ctx){return rawIsDub(ctx)?KAA_LANG_DUB:KAA_LANG_SUB;}
-function kaaRequestedModes(ctx){var v=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();return (v==='both'||v==='all'||v==='sub+dub'||v==='sub-dub')?['sub','dub']:[rawIsDub(ctx)?'dub':'sub'];}
+function kaaRequestedModes(ctx){
+  var v=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();
+  if(v!=='sub'&&v!=='dub')return [];
+  return [v];
+}
 function kaaToAnime(hit,base){var slug=String(hit.slug||'');return {id:slug,title:String(hit.title_en||hit.title||slug),matchTitles:[hit.title_en,hit.title,slug].filter(Boolean),coverUrl:hit.poster&&hit.poster.hq?rawAbsolute(base,hit.poster.hq):null,year:hit.year,raw:hit,base:base};}
 async function kaaSearch(query,ctx){
   return rawWithMirrors(kaaBases(ctx),async function(base){
@@ -297,16 +301,16 @@ async function kaaEpisodesForLanguage(anime,lang,ctx,base){
     .map(function(e){var n=e.episode_string||kaaNumber(e.episode_number);return {id:'ep-'+n+'-'+e.slug,number:String(n),title:e.title||'',translationMode:lang===KAA_LANG_DUB?'dub':'sub'};});
 }
 async function kaaEpisodes(anime,ctx){
-  var base=anime.base||kaaBases(ctx)[0],modes=kaaRequestedModes(ctx),out=[],seen={};
-  var localized=await Promise.all(modes.map(async function(mode){
-    var lang=mode==='dub'?KAA_LANG_DUB:KAA_LANG_SUB;
-    try{return await kaaEpisodesForLanguage(anime,lang,ctx,base);}
-    catch(error){console.warn('[KickAssAnime] '+mode+' episode list unavailable: '+(error&&error.message||error));return [];}
-  }));
-  localized.forEach(function(episodes){
-    episodes.forEach(function(ep){var key=ep.translationMode+'|'+ep.id;if(!seen[key]){seen[key]=1;out.push(ep);}});
-  });
-  return out.sort(function(a,b){return (Number(a.number)-Number(b.number))||a.translationMode.localeCompare(b.translationMode);});
+  var base=anime.base||kaaBases(ctx)[0],modes=kaaRequestedModes(ctx);
+  if(modes.length!==1)return [];
+  var mode=modes[0],lang=mode==='dub'?KAA_LANG_DUB:KAA_LANG_SUB;
+  try{
+    // Fetch only this lane's episode catalogue. The other mode runs in a separate call.
+    return await kaaEpisodesForLanguage(anime,lang,ctx,base);
+  }catch(error){
+    console.warn('[KickAssAnime] '+mode+' episode list unavailable: '+(error&&error.message||error));
+    return [];
+  }
 }
 function kaaSubtitleTracks(page){
   var regex=/"language":\[0,"([^"]*)"\],"name":\[0,"([^"]*)"\],"src":\[0,"([^"]+)"\]/g,out=[],m;
@@ -504,16 +508,19 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
     var ctx=rawEnsureAnimeRequest(rawContext(extraArgs),anilistId,episode);if(mediaType!=='anime'||!/^[0-9]+$/.test(String(ctx.anilistId||anilistId||'')))return [];
     var epNumber=rawEpisodeNumber(ctx);if(!epNumber)return [];
     var anime=await kaaSelect(ctx);if(!anime)return [];
-    var episodes=await kaaEpisodes(anime,ctx),matches=episodes.filter(function(e){return rawSameEpisode(e.number,epNumber);});if(!matches.length)return [];
+    var requestedModes=kaaRequestedModes(ctx);
+    if(requestedModes.length!==1)return [];
+    var requestedMode=requestedModes[0];
+    var episodes=await kaaEpisodes(anime,ctx);
+    var matches=episodes.filter(function(e){
+      return e.translationMode===requestedMode&&rawSameEpisode(e.number,epNumber);
+    });
+    if(matches.length!==1)return [];
     var sources=[];
-    // Query both locale-specific episode lists once, then resolve only this exact episode.
-    // Missing DUB for one episode does not affect SUB or later episode ordinals.
-    for(var i=0;i<matches.length;i++){
-      try{sources=sources.concat(await kaaStreams(anime,matches[i],ctx));}
-      catch(modeError){console.warn('[KickAssAnime] '+matches[i].translationMode+' lane unavailable: '+(modeError&&modeError.message||modeError));}
-    }
+    try{sources=await kaaStreams(anime,matches[0],ctx);}
+    catch(modeError){console.warn('[KickAssAnime] '+requestedMode+' lane unavailable: '+(modeError&&modeError.message||modeError));}
     return rawMakeCandidates(ctx,sources,PROVIDER_NAME,epNumber,anime.title+' - Episode '+epNumber);
   }catch(e){console.warn('[KickAssAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
-module.exports.__test={kaaAudioRendition:kaaAudioRendition};
+module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaRequestedModes:kaaRequestedModes};
