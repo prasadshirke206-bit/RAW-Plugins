@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "manifestVersion": 1,
   "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime, with separate content-provider contracts planned for reading sources.",
   "app": {
@@ -494,8 +494,8 @@
     {
       "id": "animenosub",
       "name": "Animenosub",
-      "description": "AniList-bound provider. Resolves one requested lane per call and returns candidates only when the exact episode server label explicitly identifies that lane.",
-      "version": "1.1.0",
+      "description": "AniList-bound provider. Independent SUB/DUB calls; a DUB candidate is returned only when the exact episode HLS/DASH manifest explicitly advertises English audio.",
+      "version": "1.2.0",
       "author": "RAW",
       "supportedTypes": [
         "anime"
