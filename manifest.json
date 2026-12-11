@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.14.1",
+  "version": "1.14.2",
   "manifestVersion": 1,
   "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime, with separate content-provider contracts planned for reading sources.",
   "app": {
@@ -339,7 +339,7 @@
       "id": "hianime",
       "name": "HiAnime",
       "description": "AniList-bound HiAnime provider. One QuickJS call resolves exactly one requested lane (SUB or DUB) for the exact episode; SUB/DUB are never combined.",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -363,7 +363,7 @@
       "id": "kickassanime",
       "name": "KickAssAnime",
       "description": "AniList-bound KickAssAnime provider. One QuickJS call fetches only the requested locale's episode list and resolves one exact episode lane (SUB or DUB).",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
