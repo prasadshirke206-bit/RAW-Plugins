@@ -119,6 +119,22 @@ test("HiAnime and KickAssAnime accept exactly one playback lane per invocation",
   }
 });
 
+
+test("Anime provider manifest declares exact RAW playback lane capabilities", () => {
+  const providers = new Map(manifest.providers
+    .filter(provider => provider.supportedTypes.includes("anime"))
+    .map(provider => [provider.id, provider.animePlaybackModes]));
+  assert.deepEqual(providers.get("hianime"), ["sub", "dub"]);
+  assert.deepEqual(providers.get("kickassanime"), ["sub", "dub"]);
+  assert.deepEqual(providers.get("animenosub"), ["sub", "dub"]);
+  assert.deepEqual(providers.get("animeparadise"), ["sub"]);
+  for (const id of ["animeonsen", "anilibria", "animefire", "shinden"]) {
+    assert.deepEqual(providers.get(id), [], id + " must not be attempted for RAW Japanese SUB / English DUB");
+  }
+  assert.equal(manifest.runtime.animeContract.modeExecution.exactlyOneModePerCall, true);
+  assert.equal(manifest.runtime.animeContract.modeExecution.combinedModeAllowed, false);
+});
+
 test("GPL-3.0 license and Animadroid attribution are included", () => {
   assert.ok(fs.existsSync(path.join(root, "LICENSE")));
   assert.ok(fs.existsSync(path.join(animeProviderDir, "LICENSE")));
