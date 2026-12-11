@@ -468,6 +468,9 @@ async function resolveEmbed(server) {
 async function getStreams(anilistId,mediaType,season,requestedEpisode,extra) {
   try {
     var ctx=context(extra),id=String(ctx.anilistId||anilistId||'').trim();
+    var requestedMode=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();
+    // Each host invocation is one playback lane. Never return mixed SUB/DUB candidates.
+    if(requestedMode!=='sub'&&requestedMode!=='dub')return [];
     var episode=Number(ctx.absoluteEpisode||ctx.episodeNumber||ctx.episode||ctx.seasonEpisode||requestedEpisode);
     if(String(mediaType||ctx.mediaType)!=='anime' || !/^\d+$/.test(id) || !Number.isInteger(episode) || episode<=0)return [];
     var titles=aliasesFrom(ctx);
@@ -502,6 +505,7 @@ async function getStreams(anilistId,mediaType,season,requestedEpisode,extra) {
     });
     var seen=Object.create(null);
     return candidates.filter(function(item){
+      if(item.animePlaybackMode!==requestedMode)return false;
       var key=item.url+'|'+item.animePlaybackMode+'|'+JSON.stringify(item.subtitles||[]);
       if(seen[key])return false;seen[key]=1;return true;
     });
