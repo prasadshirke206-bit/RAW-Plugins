@@ -79,11 +79,11 @@ test("Animenosub extracts English/Japanese only from explicit HLS audio groups",
     '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",LANGUAGE="eng",URI="audio/en/index.m3u8"',
     '#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1280x720',
     "video/720/index.m3u8"
-  ].join("\\n");
+  ].join("\n");
   assert.deepEqual(Array.from(helpers.parseHlsAudioLanguageInventory(master)), ["ja", "en"]);
-  const japaneseOnly = master.split("\\n").filter(line => !line.includes('NAME="English"')).join("\\n");
+  const japaneseOnly = master.split("\n").filter(line => !line.includes('NAME="English"')).join("\n");
   assert.deepEqual(Array.from(helpers.parseHlsAudioLanguageInventory(japaneseOnly)), ["ja"]);
-  const unlabeled = "#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=1000\\nvideo.m3u8";
+  const unlabeled = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvideo.m3u8";
   assert.deepEqual(Array.from(helpers.parseHlsAudioLanguageInventory(unlabeled)), []);
 });
 
