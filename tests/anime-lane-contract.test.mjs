@@ -59,7 +59,8 @@ test("KickAssAnime fetches exactly one locale list per invocation", () => {
 test("Animenosub filters all returned candidates to the requested episode lane", () => {
   const { source } = loadHelpers("providers/anime/animenosub.js");
   assert.match(source, /requestedMode!=='sub'&&requestedMode!=='dub'/);
-  assert.match(source, /if\(item\.animePlaybackMode!==requestedMode\)return false/);
+  assert.match(source, /candidate\.animePlaybackMode===requestedMode/);
+  assert.match(source, /verifyCandidateAudioInventory\(candidate,requestedMode\)/);
 });
 
 test("AnimeParadise explicitly remains SUB-only", () => {
