@@ -82,3 +82,17 @@ test("HiAnime can identify an explicit in-band language but never invents an ext
   assert.deepEqual(Array.from(parsed.languages), ["en"]);
   assert.equal(parsed.tracks.length, 0);
 });
+
+
+test("KickAssAnime sends its exact requested audio playlist to MPV with provider headers", () => {
+  const source = fs.readFileSync(path.join(root, "providers", "anime", "kickassanime.js"), "utf8");
+  assert.match(source, /externalAudio\.push\(\{[\s\S]*?url:requestedAudio[\s\S]*?language:requestedLanguage[\s\S]*?headers:headers/);
+  assert.match(source, /externalAudio:externalAudio/);
+});
+
+test("HiAnime sends only the requested HLS audio renditions to MPV with embed headers", () => {
+  const source = fs.readFileSync(path.join(root, "providers", "anime", "hianime.js"), "utf8");
+  assert.match(source, /var selectedAudio=audio\.tracks\.filter/);
+  assert.match(source, /externalAudio:selectedAudio/);
+  assert.match(source, /headers:streamHeaders/);
+});
