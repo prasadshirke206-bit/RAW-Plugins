@@ -21,6 +21,7 @@ test("KickAssAnime supports both native player generations and all native legacy
 test("KickAssAnime resolves exact locale-specific episode IDs and keeps SUB/DUB lanes independent", () => {
   assert.match(source, /kaaEpisodesForLanguage/);
   assert.match(source, /translationMode==='dub'/);
-  assert.match(source, /v==='both'/);
+  assert.match(source, /if\(v!=='sub'&&v!=='dub'\)return \[\]/);
+  assert.match(source, /modes\.length!==1/);
   assert.match(source, /episodes\.filter/);
 });
