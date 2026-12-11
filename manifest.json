@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.12.1",
+  "version": "1.13.0",
   "manifestVersion": 1,
   "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime, with separate content-provider contracts planned for reading sources.",
   "app": {
@@ -34,7 +34,24 @@
         "anilistId",
         "episodeNumber"
       ],
-      "identityResolution": "Host-validated provider slug mapping or unique exact title-alias match"
+      "identityResolution": "Host-validated provider slug mapping or unique exact title-alias match",
+      "modeExecution": {
+        "strategy": "independent-per-mode-invocation",
+        "modes": [
+          "sub",
+          "dub"
+        ],
+        "requestField": "translationMode",
+        "exactlyOneModePerCall": true,
+        "combinedModeAllowed": false,
+        "cacheIdentityFields": [
+          "anilistId",
+          "season",
+          "episode",
+          "translationMode",
+          "providerId"
+        ]
+      }
     }
   },
   "providers": [
@@ -318,8 +335,8 @@
     {
       "id": "hianime",
       "name": "HiAnime",
-      "description": "AniList-bound provider. Resolves SUB and DUB from the exact episode endpoint in one provider call; sparse DUB availability is evaluated per episode.",
-      "version": "1.0.4",
+      "description": "AniList-bound HiAnime provider. One QuickJS call resolves exactly one requested lane (SUB or DUB) for the exact episode; SUB/DUB are never combined.",
+      "version": "1.1.0",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -338,8 +355,8 @@
     {
       "id": "kickassanime",
       "name": "KickAssAnime",
-      "description": "AniList-bound provider. Resolves Japanese and English locale episode lists in one provider call and exposes only exact-episode streams actually returned by each locale.",
-      "version": "1.0.4",
+      "description": "AniList-bound KickAssAnime provider. One QuickJS call fetches only the requested locale's episode list and resolves one exact episode lane (SUB or DUB).",
+      "version": "1.1.0",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -358,7 +375,7 @@
     {
       "id": "animeparadise",
       "name": "AnimeParadise",
-      "description": "Animadroid-derived provider port. Search/details/episode API, stream-token handoff, HLS master parsing and observed soft subtitle tracks.",
+      "description": "AniList-bound, SUB-only provider. DUB requests return no candidates.",
       "version": "1.0.0",
       "author": "Animadroid port",
       "formats": [
@@ -440,7 +457,7 @@
     {
       "id": "animeonsen",
       "name": "AnimeOnsen",
-      "description": "AniList-bound anime streams; bearer token is issued by RAW's native token manager and is never embedded in the public plugin.",
+      "description": "RAW-native metadata source. Audio lane is not declared by this provider; it must not be counted as Japanese SUB or English DUB without explicit audio evidence.",
       "version": "1.0.1",
       "author": "RAW",
       "supportedTypes": [
@@ -459,8 +476,8 @@
     {
       "id": "animenosub",
       "name": "Animenosub",
-      "description": "AniList-bound exact-episode provider with site session, AJAX server discovery and native extractor-family ports. Server labels declare SUB/DUB only when explicit.",
-      "version": "1.0.1",
+      "description": "AniList-bound provider. Resolves one requested lane per call and returns candidates only when the exact episode server label explicitly identifies that lane.",
+      "version": "1.0.2",
       "author": "RAW",
       "supportedTypes": [
         "anime"
