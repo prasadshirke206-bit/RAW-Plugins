@@ -402,15 +402,19 @@ async function hianimeStreams(anime,episode,mode,ctx){
     language:mode==='dub'?'en':'ja'
   }];
 }
+function hianimeRequestedMode(ctx){
+  var value=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();
+  return value==='sub'||value==='dub'?value:null;
+}
 async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   try{
     var ctx=rawEnsureAnimeRequest(rawContext(extraArgs),anilistId,episode);if(mediaType!=='anime'||!/^[0-9]+$/.test(String(ctx.anilistId||anilistId||'')))return [];
     var epNumber=rawEpisodeNumber(ctx);if(!epNumber)return [];
     var selected=await hianimeSelect(ctx);if(!selected)return [];
-    var requested=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();
     // One QuickJS invocation is one lane only. The host calls getStreams independently
     // for SUB and DUB so one mode's discovery/fallback/cache can never satisfy the other.
-    if(requested!=='sub'&&requested!=='dub')return [];
+    var requested=hianimeRequestedMode(ctx);
+    if(!requested)return [];
     var episodes=await hianimeEpisodes(selected,requested,ctx);
     var matches=episodes.filter(function(e){return rawSameEpisode(e.number,epNumber);});
     if(matches.length!==1)return [];
@@ -421,4 +425,4 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   }catch(e){console.warn('[HiAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
-module.exports.__test={hianimeParseAudioRenditions:hianimeParseAudioRenditions};
+module.exports.__test={hianimeParseAudioRenditions:hianimeParseAudioRenditions,hianimeRequestedMode:hianimeRequestedMode};
