@@ -408,16 +408,15 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
     var epNumber=rawEpisodeNumber(ctx);if(!epNumber)return [];
     var selected=await hianimeSelect(ctx);if(!selected)return [];
     var requested=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();
-    var modes=(requested==='both'||requested==='all'||requested==='sub+dub'||requested==='sub-dub')?['sub','dub']:[rawIsDub(ctx)?'dub':'sub'];
-    var episodes=await hianimeEpisodes(selected,'both',ctx),matches=episodes.filter(function(e){return rawSameEpisode(e.number,epNumber);});
+    // One QuickJS invocation is one lane only. The host calls getStreams independently
+    // for SUB and DUB so one mode's discovery/fallback/cache can never satisfy the other.
+    if(requested!=='sub'&&requested!=='dub')return [];
+    var episodes=await hianimeEpisodes(selected,requested,ctx);
+    var matches=episodes.filter(function(e){return rawSameEpisode(e.number,epNumber);});
     if(matches.length!==1)return [];
     var sources=[];
-    // One title search and one episode-list request serve both presentation modes.
-    // A missing DUB endpoint is normal and must not hide an otherwise valid SUB result.
-    for(var i=0;i<modes.length;i++){
-      try{sources=sources.concat(await hianimeStreams(selected,matches[0],modes[i],ctx));}
-      catch(modeError){console.warn('[HiAnime] '+modes[i]+' lane unavailable: '+(modeError&&modeError.message||modeError));}
-    }
+    try{sources=await hianimeStreams(selected,matches[0],requested,ctx);}
+    catch(modeError){console.warn('[HiAnime] '+requested+' lane unavailable: '+(modeError&&modeError.message||modeError));}
     return rawMakeCandidates(ctx,sources,PROVIDER_NAME,epNumber,selected.title+' - Episode '+epNumber);
   }catch(e){console.warn('[HiAnime] '+(e&&e.message||e));return [];}
 }
