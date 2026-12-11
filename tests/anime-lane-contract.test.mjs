@@ -33,7 +33,7 @@ function loadHelpers(relativePath) {
 }
 
 test("manifest declares one QuickJS Anime lane per invocation", () => {
-  assert.equal(manifest.version, "1.14.1");
+  assert.equal(manifest.version, "1.14.2");
   assert.deepEqual(manifest.runtime.animeContract.modeExecution.modes, ["sub", "dub"]);
   assert.equal(manifest.runtime.animeContract.modeExecution.exactlyOneModePerCall, true);
   assert.equal(manifest.runtime.animeContract.modeExecution.combinedModeAllowed, false);
