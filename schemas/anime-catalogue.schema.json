@@ -9,7 +9,8 @@
     "title",
     "subEpisodes",
     "dubEpisodes",
-    "episodesByMode"
+    "episodesByMode",
+    "availabilityKnown"
   ],
   "properties": {
     "providerId": {
@@ -36,12 +37,34 @@
       "format": "uri"
     },
     "subEpisodes": {
-      "type": "integer",
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 0
     },
     "dubEpisodes": {
-      "type": "integer",
+      "type": [
+        "integer",
+        "null"
+      ],
       "minimum": 0
+    },
+    "availabilityKnown": {
+      "type": "object",
+      "required": [
+        "sub",
+        "dub"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sub": {
+          "type": "boolean"
+        },
+        "dub": {
+          "type": "boolean"
+        }
+      }
     },
     "episodesByMode": {
       "type": "object",
@@ -64,6 +87,13 @@
           }
         }
       }
+    },
+    "catalogueMode": {
+      "type": "string",
+      "enum": [
+        "counts",
+        "episodes"
+      ]
     }
   },
   "$defs": {
