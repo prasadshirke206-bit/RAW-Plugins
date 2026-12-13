@@ -160,4 +160,7 @@ test("manifest declares a backwards-compatible optional anime catalogue entrypoi
   assert.equal(contract.failedLaneMeans, "unknown");
   assert.equal(contract.exactEpisodeIDsRequiredForEpisodeLists, true);
   assert.equal(contract.resultSchema, "schemas/anime-catalogue.schema.json");
+  for (const id of ["hianime", "kickassanime"]) {
+    assert.equal(manifest.providers.find(provider => provider.id === id).animeCatalogueEntrypoint, "getAnimeCatalogue");
+  }
 });
