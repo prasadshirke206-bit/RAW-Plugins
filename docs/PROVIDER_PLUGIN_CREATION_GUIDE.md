@@ -59,3 +59,8 @@ Use only the host-provided QuickJS networking bridge and APIs. Respect host requ
 9. First-frame startup and sustained playback pass on a real Android device.
 
 A provider returning a URL is not evidence of successful playback.
+
+
+## Optional anime catalogue contract
+
+Anime providers may optionally export `getAnimeCatalogue(anilistId, extraArgs)` alongside the existing `getStreams` entrypoint. It returns exact canonical AniList identity, title/poster metadata, per-lane episode counts, and—when requested—lane-specific provider episode IDs. See `schemas/anime-catalogue.schema.json` and `docs/ANIME_CATALOGUE_CONTRACT_PROPOSAL.md`. Missing method or a failed lane means availability is unknown; it must not be coerced to zero. The stream API remains unchanged and continues to validate real audio/subtitle inventory before playback.
