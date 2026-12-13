@@ -148,7 +148,7 @@ test("GPL-3.0 license and Animadroid attribution are included", () => {
 test("HiAnime and KickAssAnime export the optional anime catalogue method", () => {
   for (const id of ["hianime", "kickassanime"]) {
     const source = fs.readFileSync(path.join(animeProviderDir, id + ".js"), "utf8");
-    assert.match(source, /module\\.exports\\.getAnimeCatalogue=getAnimeCatalogue/);
+    assert.ok(source.includes("module.exports.getAnimeCatalogue=getAnimeCatalogue"), id + " must export getAnimeCatalogue");
     assert.match(source, /async function getAnimeCatalogue/);
   }
 });
