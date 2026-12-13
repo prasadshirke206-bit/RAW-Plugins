@@ -143,3 +143,21 @@ test("GPL-3.0 license and Animadroid attribution are included", () => {
   assert.match(notice, /borovas-dev\/animadroid/);
   assert.match(notice, /GPL-3\.0/);
 });
+
+
+test("HiAnime and KickAssAnime export the optional anime catalogue method", () => {
+  for (const id of ["hianime", "kickassanime"]) {
+    const source = fs.readFileSync(path.join(animeProviderDir, id + ".js"), "utf8");
+    assert.match(source, /module\\.exports\\.getAnimeCatalogue=getAnimeCatalogue/);
+    assert.match(source, /async function getAnimeCatalogue/);
+  }
+});
+
+test("manifest declares a backwards-compatible optional anime catalogue entrypoint", () => {
+  const contract = manifest.runtime.animeContract.catalogueExecution;
+  assert.equal(contract.entrypoint, "getAnimeCatalogue");
+  assert.equal(contract.missingMethodMeans, "unknown");
+  assert.equal(contract.failedLaneMeans, "unknown");
+  assert.equal(contract.exactEpisodeIDsRequiredForEpisodeLists, true);
+  assert.equal(contract.resultSchema, "schemas/anime-catalogue.schema.json");
+});
