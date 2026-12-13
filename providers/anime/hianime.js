@@ -425,7 +425,7 @@ function hianimeRequestedMode(ctx){
 async function getAnimeCatalogue(anilistId, mediaType, season, episode, extraArgs) {
   try {
     var ctx = rawEnsureAnimeRequest(rawContext(extraArgs), anilistId, episode || 1);
-    if (mediaType !== 'anime' || !/^[0-9]+$/.test(String(ctx.anilistId || anilistId || ''))) return null;
+    if (mediaType !== 'anime' || !/^\\d+$/.test(String(ctx.anilistId || anilistId || ''))) return null;
     var anime = await hianimeSelect(ctx);
     if (!anime) return null;
     var base = anime.raw.base || anime.base;
