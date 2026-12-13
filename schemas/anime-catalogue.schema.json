@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RAW Anime Catalogue Response",
+  "type": "object",
+  "required": [
+    "providerId",
+    "anilistId",
+    "animeId",
+    "title",
+    "subEpisodes",
+    "dubEpisodes",
+    "episodesByMode"
+  ],
+  "properties": {
+    "providerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "anilistId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "animeId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "posterUrl": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri"
+    },
+    "subEpisodes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "dubEpisodes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "episodesByMode": {
+      "type": "object",
+      "required": [
+        "sub",
+        "dub"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sub": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/episode"
+          }
+        },
+        "dub": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/episode"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "episode": {
+      "type": "object",
+      "required": [
+        "number",
+        "providerEpisodeId"
+      ],
+      "properties": {
+        "number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "providerEpisodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "airDate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
