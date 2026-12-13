@@ -69,15 +69,21 @@ test("AnimeParadise explicitly remains SUB-only", () => {
 });
 
 
-test("HiAnime and KickAssAnime expose a separate catalogue entrypoint", () => {
-  for (const id of ["hianime", "kickassanime"]) {
-    const filename = path.join(root, "providers", "anime", id + ".js");
-    const source = fs.readFileSync(filename, "utf8");
-    assert.match(source, /async function getAnimeCatalogue/);
-    assert.match(source, /module\\.exports\\.getAnimeCatalogue=getAnimeCatalogue/);
-    const provider = manifest.providers.find(item => item.id === id);
-    assert.equal(provider.animeCatalogue, true);
-  }
+test("KickAssAnime exposes the Android-compatible independent episode catalogue", () => {
+  const source = fs.readFileSync(path.join(root, "providers", "anime", "kickassanime.js"), "utf8");
+  for (const token of [
+    "async function getAnimeCatalogue(anilistId, args)",
+    "module.exports.getAnimeCatalogue=getAnimeCatalogue",
+    "ctx.catalogueMode='episodes'",
+    "kaaEpisodesForLanguage(anime,KAA_LANG_SUB",
+    "kaaEpisodesForLanguage(anime,KAA_LANG_DUB",
+    "providerEpisodeId:String(item.id)",
+    "availabilityKnown:{sub:subKnown,dub:dubKnown}",
+    "episodesByMode:"
+  ]) assert.ok(source.includes(token), "missing catalogue contract token: " + token);
+  assert.equal(manifest.version, "1.14.3");
   assert.equal(manifest.runtime.animeContract.catalogueExecution.entrypoint, "getAnimeCatalogue");
-  assert.deepEqual(manifest.runtime.animeContract.catalogueExecution.lanes, ["sub", "dub"]);
-});
+  assert.equal(manifest.runtime.animeContract.catalogueExecution.requestContext, "globalThis.__CALL_ARGS__");
+  assert.equal(manifest.providers.find(item => item.id === "kickassanime").animeCatalogueEntrypoint, "getAnimeCatalogue");
+  assert.equal(manifest.providers.find(item => item.id === "hianime").animeCatalogueEntrypoint, undefined);
+});;;
