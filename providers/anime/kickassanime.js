@@ -544,7 +544,7 @@ async function getAnimeCatalogue(anilistId, args) {
   try {
     var ctx=rawEnsureAnimeRequest(rawContext(args),anilistId,1);
     var canonicalId=String(anilistId||ctx.anilistId||'').trim();
-    if(!/^\\d+$/.test(canonicalId)||String(ctx.mediaType||'anime')!=='anime')return null;
+    if(!/^[0-9]+$/.test(canonicalId)||String(ctx.mediaType||'anime')!=='anime')return null;
     ctx.catalogueMode='episodes';
 
     // Catalogue identity lookup must not filter the show by SUB-only or DUB-only locale.
