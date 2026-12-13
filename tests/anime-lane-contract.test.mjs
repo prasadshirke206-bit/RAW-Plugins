@@ -33,7 +33,7 @@ function loadHelpers(relativePath) {
 }
 
 test("manifest declares one QuickJS Anime lane per invocation", () => {
-  assert.equal(manifest.version, "1.14.3");
+  assert.equal(manifest.version, "1.14.4");
   assert.deepEqual(manifest.runtime.animeContract.modeExecution.modes, ["sub", "dub"]);
   assert.equal(manifest.runtime.animeContract.modeExecution.exactlyOneModePerCall, true);
   assert.equal(manifest.runtime.animeContract.modeExecution.combinedModeAllowed, false);
@@ -81,7 +81,7 @@ test("KickAssAnime exposes the Android-compatible independent episode catalogue"
     "availabilityKnown:{sub:subKnown,dub:dubKnown}",
     "episodesByMode:"
   ]) assert.ok(source.includes(token), "missing catalogue contract token: " + token);
-  assert.equal(manifest.version, "1.14.3");
+  assert.equal(manifest.version, "1.14.4");
   assert.equal(manifest.runtime.animeContract.catalogueExecution.entrypoint, "getAnimeCatalogue");
   assert.equal(manifest.runtime.animeContract.catalogueExecution.requestContext, "globalThis.__CALL_ARGS__");
   assert.equal(manifest.providers.find(item => item.id === "kickassanime").animeCatalogueEntrypoint, "getAnimeCatalogue");

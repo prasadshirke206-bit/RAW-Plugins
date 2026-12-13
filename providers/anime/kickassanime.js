@@ -375,7 +375,9 @@ async function kaaDecryptAesCbc(cipherHex,keyHex,ivHex){
   return new TextDecoder().decode(new Uint8Array(clear));
 }
 function kaaSubtitleTracksFromPage(page,playerUrl){
-  var regex=/"language":\[0,"([^"]*)"\],"name":\[0,"([^"]*)"\],"src":\[0,"([^"]+)"\]/g;
+  // The player serializes subtitle fields as indexed arrays. Array indexes and
+  // optional fields can vary, so do not require index 0 or adjacent properties.
+  var regex=/"language":\[\d+,"([^"]*)"\][^}]*?"name":\[\d+,"([^"]*)"\][^}]*?"src":\[\d+,"([^"]+)"\]/g;
   var out=[],match;
   while((match=regex.exec(String(page||'')))!==null){
     var url=kaaFixUrl(match[3],playerUrl);
@@ -416,6 +418,7 @@ async function kaaResolveServer(server,lang,base){
     var headers={'Referer':finalUrl,'Origin':'https://'+playerHost,'User-Agent':KAA_PLAYER_UA};
     var availableAudioLanguages=[];
     var externalAudio=[];
+    var videoSources=[];
     if(manifestType==='m3u8'){
       var master;
       try{master=await rawRequestText(manifest,{headers:headers});}
@@ -425,9 +428,9 @@ async function kaaResolveServer(server,lang,base){
       var requestedAudio=lang==='en-US'
         ?kaaAudioRendition(master,manifest,['eng','en'])
         :kaaAudioRendition(master,manifest,['jpn','ja']);
-      // KickAssAnime's locale endpoint alone is not proof. Require the exact
-      // episode's advertised language rendition, then hand its URL and headers
-      // to MPV as an explicit audio track so it does not depend on HLS auto-selection.
+      // Mirror the native Animadroid StreamSet: when an independent audio
+      // rendition exists, hand MPV direct video variants plus that exact audio
+      // playlist instead of asking MPV to reinterpret the full multivariant master.
       if(lang==='en-US'&&!requestedAudio)return [];
       if(requestedAudio){
         var requestedLanguage=lang==='en-US'?'en':'ja';
@@ -440,16 +443,30 @@ async function kaaResolveServer(server,lang,base){
           isDefault:true,
           autoSelect:true
         });
+        videoSources=parsed.variants.map(function(variant){
+          return {
+            url:variant.url,
+            quality:variant.quality?String(variant.quality)+'p':'Auto',
+            type:'m3u8'
+          };
+        });
+      } else {
+        videoSources=[{url:manifest,quality:'Auto',type:'m3u8'}];
       }
+    } else {
+      videoSources=[{url:manifest,quality:'Auto',type:manifestType}];
     }
-    return [{
-      url:manifest,type:manifestType,quality:'Auto',headers:headers,
-      subtitles:kaaSubtitleTracksFromPage(clean,finalUrl),
-      externalAudio:externalAudio,
-      availableAudioLanguages:availableAudioLanguages,
-      name:'KickAssAnime '+String(server.name||'Server'),
-      language:lang==='en-US'?'en':'ja'
-    }];
+    var subtitles=kaaSubtitleTracksFromPage(clean,finalUrl);
+    return videoSources.filter(function(source){return rawIsHttps(source.url);}).map(function(source){
+      return {
+        url:source.url,type:source.type,quality:source.quality,headers:headers,
+        subtitles:subtitles,
+        externalAudio:externalAudio,
+        availableAudioLanguages:availableAudioLanguages,
+        name:'KickAssAnime '+String(server.name||'Server'),
+        language:lang==='en-US'?'en':'ja'
+      };
+    });
   }
 
   var config=kaaOldServerConfig(server&&server.name);
@@ -617,4 +634,4 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
 }
 module.exports.getStreams=getStreams;
 module.exports.getAnimeCatalogue=getAnimeCatalogue;
-module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaRequestedModes:kaaRequestedModes};
+module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaRequestedModes:kaaRequestedModes,kaaSubtitleTracksFromPage:kaaSubtitleTracksFromPage,kaaParseHlsMaster:rawParseHlsMaster};
