@@ -282,6 +282,64 @@ async function kaaSearch(query,ctx){
     return results.filter(function(hit){var locales=Array.isArray(hit.locales)?hit.locales:[];return hit.slug&&(wanted.some(function(lang){return locales.includes(lang);})||(wanted.includes(KAA_LANG_SUB)&&locales.length===0));}).map(function(hit){return kaaToAnime(hit,base);});
   });
 }
+function kaaCatalogueRows(anime, mode, rows) {
+  return {
+    providerId: PROVIDER_ID,
+    animeId: String(anime.id),
+    title: String(anime.title || ''),
+    posterUrl: anime.coverUrl || null,
+    subEpisodes: mode === 'sub' ? rows.length : null,
+    dubEpisodes: mode === 'dub' ? rows.length : null,
+    episodesByMode: {
+      sub: mode === 'sub' ? rows.map(function(e) {
+        return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
+      }) : [],
+      dub: mode === 'dub' ? rows.map(function(e) {
+        return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
+      }) : []
+    }
+  };
+}
+async function getAnimeCatalogue(anilistId, extraArgs) {
+  try {
+    var ctx = rawContext(extraArgs), id = String(ctx.anilistId || anilistId || '').trim();
+    if (!/^[1-9][0-9]*$/.test(id)) return null;
+    var requestedId = Number(id), anime = await kaaSelect(ctx);
+    if (!anime || !anime.id) return null;
+    var base = anime.base || kaaBases(ctx)[0];
+    // A missing locale is unknown on failure, never silently reported as zero.
+    var results = await Promise.allSettled([
+      kaaEpisodesForLanguage(anime, KAA_LANG_SUB, ctx, base),
+      kaaEpisodesForLanguage(anime, KAA_LANG_DUB, ctx, base)
+    ]);
+    var subRows = results[0].status === 'fulfilled' ? results[0].value : null;
+    var dubRows = results[1].status === 'fulfilled' ? results[1].value : null;
+    if (subRows === null && dubRows === null) return null;
+    var subCount = subRows === null ? null : subRows.length;
+    var dubCount = dubRows === null ? null : dubRows.length;
+    return {
+      providerId: PROVIDER_ID,
+      anilistId: requestedId,
+      animeId: String(anime.id),
+      title: String(anime.title || ''),
+      posterUrl: anime.coverUrl || null,
+      subEpisodes: subCount,
+      dubEpisodes: dubCount,
+      episodesByMode: {
+        sub: subRows === null ? [] : subRows.map(function(e) {
+          return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
+        }),
+        dub: dubRows === null ? [] : dubRows.map(function(e) {
+          return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
+        })
+      },
+      availabilityKnown: { sub: subRows !== null, dub: dubRows !== null }
+    };
+  } catch (e) {
+    console.warn('[KickAssAnime] catalogue unavailable: ' + (e && e.message || e));
+    return null;
+  }
+}
 async function kaaSelect(ctx){return rawSelectAnime(ctx,PROVIDER_ID,PROVIDER_NAME,function(q){return kaaSearch(q,ctx);},async function(id,row){
   if(row&&row.base)return row;
   var base=kaaBases(ctx)[0];return {id:id,title:'',matchTitles:[],raw:{slug:id},base:base};
@@ -537,4 +595,5 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   }catch(e){console.warn('[KickAssAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
-module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaRequestedModes:kaaRequestedModes};
+module.exports.getAnimeCatalogue=getAnimeCatalogue;
+module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaRequestedModes:kaaRequestedModes,kaaCatalogueRows:kaaCatalogueRows};
