@@ -15,7 +15,8 @@ test("KickAssAnime supports both native player generations and all native legacy
   assert.match(source, /SHA-1/);
   assert.match(source, /manifest/);
   assert.match(source, /kaaResolveServers/);
-  assert.match(source, /Math\.min\(3,queue\.length\)/);
+  assert.match(source, /var preferred=queue\.filter/);
+  assert.match(source, /fallbackAttempts>=2/);
 });
 
 test("KickAssAnime resolves exact locale-specific episode IDs and keeps SUB/DUB lanes independent", () => {

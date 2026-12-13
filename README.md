@@ -91,8 +91,15 @@ KickAssAnime exports the optional Android-host entrypoint `getAnimeCatalogue(ani
 KickAssAnime reads the Japanese `ja-JP` and English `en-US` episode endpoints independently. Counts are derived from those exact lane-specific rows; a failed lane remains unknown and is never reported as zero. The Android app only displays lanes backed by exact provider episode IDs. HiAnime remains available in the independent playback resolver lanes, but it is not used as the catalogue source because its episode-mode availability requires per-episode server probing.
 
 
-## KickAssAnime HLS track handling (1.14.4)
+## KickAssAnime HLS track handling (1.14.5)
 
 KickAssAnime returns the direct video variants when the selected Japanese or English audio rendition is a separate HLS playlist. RAW attaches that exact language playlist as an external audio source instead of asking MPV to interpret the provider's entire multivariant master twice. Subtitle extraction accepts indexed player fields beyond array index zero and allows additional serialized fields between `language`, `name`, and `src`.
 
 The Android host validates suspicious image-looking HLS segments by payload signature. A filename such as `.ts.jpg` is not rejected when the bytes are MPEG-TS, but actual JPEG/PNG/GIF/WebP image sequences are rejected as neither video nor audio.
+
+
+## KickAssAnime startup and exact episode binding (1.14.5)
+
+For playback, the Android host passes the KAA show slug as `providerMediaId` and the lane-specific `ep-<number>-<slug>` as `providerEpisodeId`. The provider binds the show slug directly and uses the exact episode ID without repeating title search or fetching the full language episode catalogue. It validates the episode-number prefix before requesting the episode endpoint. Calls without an attached episode reference retain the canonical fallback path.
+
+HLS audio language matching normalizes BCP-47 tags such as `en-US` and `ja-JP` to their base audio language, alongside `eng` and `jpn`. KAA playback resolves its supported cat-player HLS server first and returns immediately on the first valid source; only up to two remaining server fallbacks are attempted after failure.

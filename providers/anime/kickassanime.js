@@ -301,10 +301,19 @@ async function kaaSearch(query,ctx){
     }).map(function(hit){return kaaToAnime(hit,base);});
   });
 }
-async function kaaSelect(ctx){return rawSelectAnime(ctx,PROVIDER_ID,PROVIDER_NAME,function(q){return kaaSearch(q,ctx);},async function(id,row){
-  if(row&&row.base)return row;
-  var base=kaaBases(ctx)[0];return {id:id,title:'',matchTitles:[],raw:{slug:id},base:base};
-});}
+async function kaaSelect(ctx){
+  // Playback receives the exact show slug from the lane catalogue. Bind it to
+  // the provider mapping explicitly so rawSelectAnime bypasses every title search.
+  var providerMediaId=String(ctx.providerMediaId||'').trim();
+  if(providerMediaId){
+    ctx.providerMappings=Object.assign({},ctx.providerMappings||{});
+    ctx.providerMappings[PROVIDER_ID]=providerMediaId;
+  }
+  return rawSelectAnime(ctx,PROVIDER_ID,PROVIDER_NAME,function(q){return kaaSearch(q,ctx);},async function(id,row){
+    if(row&&row.base)return row;
+    var base=kaaBases(ctx)[0];return {id:id,title:'',matchTitles:[],raw:{slug:id},base:base};
+  });
+}
 function kaaSegment(s){var v=String(s||'');if(!/^[A-Za-z0-9._-]+$/.test(v))throw new Error('Bad KickAssAnime ID');return v;}
 function kaaNumber(d){var n=Number(d);return Number.isInteger(n)?String(n):String(n);}
 async function kaaEpisodePage(showSlug,page,lang,ctx,base){
@@ -313,8 +322,21 @@ async function kaaEpisodePage(showSlug,page,lang,ctx,base){
 }
 async function kaaEpisodesForLanguage(anime,lang,ctx,base){
   var first=await kaaEpisodePage(anime.id,1,lang,ctx,base);
-  var pages=Array.isArray(first.pages)?Math.max(1,first.pages.length):1,all=Array.isArray(first.result)?first.result.slice():[];
-  for(var page=2;page<=pages;page++){var next=await kaaEpisodePage(anime.id,page,lang,ctx,base);if(Array.isArray(next.result))all=all.concat(next.result);}
+  var pages=Array.isArray(first.pages)?Math.max(1,first.pages.length):1;
+  var all=Array.isArray(first.result)?first.result.slice():[];
+  // The API returns a small fixed page count. Fetch remaining pages with a
+  // bounded worker pool instead of serial round-trips on long-running anime.
+  var cursor=2;
+  async function worker(){
+    while(cursor<=pages){
+      var page=cursor++;
+      var next=await kaaEpisodePage(anime.id,page,lang,ctx,base);
+      if(Array.isArray(next.result))all.push.apply(all,next.result);
+    }
+  }
+  var workers=[];
+  for(var i=0;i<Math.min(3,Math.max(0,pages-1));i++)workers.push(worker());
+  await Promise.all(workers);
   var seen={};return all.filter(function(e){var slug=String(e.slug||'');if(!slug||seen[slug])return false;seen[slug]=1;return true;})
     .sort(function(a,b){return Number(a.episode_number)-Number(b.episode_number);})
     .map(function(e){var n=e.episode_string||kaaNumber(e.episode_number);return {id:'ep-'+n+'-'+e.slug,number:String(n),title:e.title||'',translationMode:lang===KAA_LANG_DUB?'dub':'sub'};});
@@ -338,12 +360,20 @@ function kaaSubtitleTracks(page){
   var index=out.findIndex(function(t){return t.lang==='en';});
   return out.map(function(t,i){return {url:t.url,lang:t.lang||t.label,format:'vtt',label:t.label,default:i===index};});
 }
+function kaaNormalizeAudioLanguage(value){
+  var raw=String(value||'').trim().toLowerCase().replace(/_/g,'-');
+  var base=raw.split('-')[0];
+  if(base==='en'||base==='eng'||base==='english')return 'en';
+  if(base==='ja'||base==='jpn'||base==='japanese')return 'ja';
+  return '';
+}
 function kaaAudioRendition(master,masterUrl,languages){
+  var wanted=languages.map(kaaNormalizeAudioLanguage).filter(Boolean);
   var lines=String(master||'').split(/\r?\n/);
   for(var i=0;i<lines.length;i++){
-    var line=lines[i].trim();if(line.indexOf('#EXT-X-MEDIA:')!==0||line.indexOf('TYPE=AUDIO')<0)continue;
+    var line=lines[i].trim();if(line.indexOf('#EXT-X-MEDIA:')!==0||!/\bTYPE=AUDIO\b/i.test(line))continue;
     var lang=/LANGUAGE="([^"]*)"/i.exec(line),uri=/URI="([^"]*)"/i.exec(line);
-    if(lang&&uri&&languages.includes(lang[1].toLowerCase())&&uri[1])return rawAbsolute(masterUrl,uri[1]);
+    if(lang&&uri&&wanted.includes(kaaNormalizeAudioLanguage(lang[1]))&&uri[1])return rawAbsolute(masterUrl,uri[1]);
   }
   return null;
 }
@@ -532,18 +562,32 @@ async function kaaResolveServer(server,lang,base){
 }
 async function kaaResolveServers(servers,lang,base){
   var queue=(Array.isArray(servers)?servers:[]).filter(function(server){return server&&server.src;});
-  var output=[],cursor=0;
-  async function worker(){
-    while(cursor<queue.length){
-      var index=cursor++;
-      try{var found=await kaaResolveServer(queue[index],lang,base);if(Array.isArray(found))output.push.apply(output,found);}
-      catch(error){console.warn('[KickAssAnime] extractor error: '+(error&&error.message||error));}
+  if(!queue.length)return [];
+  // Match Animadroid's fast path: its first supported cat-player server is the
+  // native HLS server. Do not wait for unrelated mirrors once that source works.
+  var preferred=queue.filter(function(server){
+    var src=String(server.src||'').toLowerCase();
+    return src.indexOf('/cat-player/player')>=0&&src.indexOf('type=dash')<0;
+  });
+  var remaining=queue.filter(function(server){return preferred.indexOf(server)<0;});
+  var ordered=preferred.concat(remaining);
+  var fallbackAttempts=0;
+  for(var i=0;i<ordered.length;i++){
+    // Keep fallback bounded; dead mirrors must not hold a successful lane open.
+    if(i>0&&fallbackAttempts>=2)break;
+    if(i>0)fallbackAttempts++;
+    try{
+      var found=await kaaResolveServer(ordered[i],lang,base);
+      if(Array.isArray(found)&&found.length){
+        return found.filter(function(item,index,all){
+          return all.findIndex(function(other){return other.url===item.url&&other.language===item.language;})===index;
+        });
+      }
+    }catch(error){
+      console.warn('[KickAssAnime] extractor error '+String(ordered[i].name||'')+': '+(error&&error.message||error));
     }
   }
-  var workers=[];
-  for(var i=0;i<Math.min(3,queue.length);i++)workers.push(worker());
-  await Promise.all(workers);
-  return output.filter(function(item,index,all){return all.findIndex(function(other){return other.url===item.url&&other.language===item.language;})===index;});
+  return [];
 }
 async function kaaStreams(anime,ep,ctx){
   var base=anime.base||kaaBases(ctx)[0],show=kaaSegment(anime.id),epId=kaaSegment(ep.id);
@@ -569,19 +613,20 @@ async function getAnimeCatalogue(anilistId, args) {
     if(!anime||!anime.id)return null;
     var base=anime.base||kaaBases(ctx)[0];
 
-    var subRows=[],dubRows=[],subKnown=false,dubKnown=false;
-    try{
-      subRows=await kaaEpisodesForLanguage(anime,KAA_LANG_SUB,ctx,base);
-      subKnown=true;
-    }catch(error){
-      console.warn('[KickAssAnime] SUB catalogue unavailable: '+(error&&error.message||error));
-    }
-    try{
-      dubRows=await kaaEpisodesForLanguage(anime,KAA_LANG_DUB,ctx,base);
-      dubKnown=true;
-    }catch(error){
-      console.warn('[KickAssAnime] DUB catalogue unavailable: '+(error&&error.message||error));
-    }
+    // SUB and DUB are independent upstream catalogues. Fetch them in parallel;
+    // failure of one lane must not delay or erase a successful result from the other.
+    var laneResults=await Promise.all([
+      kaaEpisodesForLanguage(anime,KAA_LANG_SUB,ctx,base).then(
+        function(rows){return {rows:rows,known:true};},
+        function(error){console.warn('[KickAssAnime] SUB catalogue unavailable: '+(error&&error.message||error));return {rows:[],known:false};}
+      ),
+      kaaEpisodesForLanguage(anime,KAA_LANG_DUB,ctx,base).then(
+        function(rows){return {rows:rows,known:true};},
+        function(error){console.warn('[KickAssAnime] DUB catalogue unavailable: '+(error&&error.message||error));return {rows:[],known:false};}
+      )
+    ]);
+    var subRows=laneResults[0].rows,dubRows=laneResults[1].rows;
+    var subKnown=laneResults[0].known,dubKnown=laneResults[1].known;
     if(!subKnown&&!dubKnown)return null;
 
     function catalogueRows(rows){
@@ -621,17 +666,33 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
     var requestedModes=kaaRequestedModes(ctx);
     if(requestedModes.length!==1)return [];
     var requestedMode=requestedModes[0];
-    var episodes=await kaaEpisodes(anime,ctx);
-    var matches=episodes.filter(function(e){
-      return e.translationMode===requestedMode&&rawSameEpisode(e.number,epNumber);
-    });
-    if(matches.length!==1)return [];
+    var attachedEpisodeId=String(ctx.providerEpisodeId||'').trim();
+    var selectedEpisode=null;
+    if(attachedEpisodeId){
+      // A catalogue-bound lane source must be used exactly as returned. Reject
+      // mismatched IDs instead of re-searching another translation/episode.
+      var expectedPrefix='ep-'+String(epNumber)+'-';
+      if(attachedEpisodeId.indexOf(expectedPrefix)!==0)return [];
+      selectedEpisode={
+        id:attachedEpisodeId,
+        number:String(epNumber),
+        title:'',
+        translationMode:requestedMode
+      };
+    }else{
+      var episodes=await kaaEpisodes(anime,ctx);
+      var matches=episodes.filter(function(e){
+        return e.translationMode===requestedMode&&rawSameEpisode(e.number,epNumber);
+      });
+      if(matches.length!==1)return [];
+      selectedEpisode=matches[0];
+    }
     var sources=[];
-    try{sources=await kaaStreams(anime,matches[0],ctx);}
+    try{sources=await kaaStreams(anime,selectedEpisode,ctx);}
     catch(modeError){console.warn('[KickAssAnime] '+requestedMode+' lane unavailable: '+(modeError&&modeError.message||modeError));}
     return rawMakeCandidates(ctx,sources,PROVIDER_NAME,epNumber,anime.title+' - Episode '+epNumber);
   }catch(e){console.warn('[KickAssAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
 module.exports.getAnimeCatalogue=getAnimeCatalogue;
-module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaRequestedModes:kaaRequestedModes,kaaSubtitleTracksFromPage:kaaSubtitleTracksFromPage,kaaParseHlsMaster:rawParseHlsMaster};
+module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaNormalizeAudioLanguage:kaaNormalizeAudioLanguage,kaaRequestedModes:kaaRequestedModes,kaaSubtitleTracksFromPage:kaaSubtitleTracksFromPage,kaaParseHlsMaster:rawParseHlsMaster};
