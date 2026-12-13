@@ -549,18 +549,32 @@ async function kaaResolveServer(server,lang,base){
 }
 async function kaaResolveServers(servers,lang,base){
   var queue=(Array.isArray(servers)?servers:[]).filter(function(server){return server&&server.src;});
-  var output=[],cursor=0;
-  async function worker(){
-    while(cursor<queue.length){
-      var index=cursor++;
-      try{var found=await kaaResolveServer(queue[index],lang,base);if(Array.isArray(found))output.push.apply(output,found);}
-      catch(error){console.warn('[KickAssAnime] extractor error: '+(error&&error.message||error));}
+  if(!queue.length)return [];
+  // Match Animadroid's fast path: its first supported cat-player server is the
+  // native HLS server. Do not wait for unrelated mirrors once that source works.
+  var preferred=queue.filter(function(server){
+    var src=String(server.src||'').toLowerCase();
+    return src.indexOf('/cat-player/player')>=0&&src.indexOf('type=dash')<0;
+  });
+  var remaining=queue.filter(function(server){return preferred.indexOf(server)<0;});
+  var ordered=preferred.concat(remaining);
+  var fallbackAttempts=0;
+  for(var i=0;i<ordered.length;i++){
+    // Keep fallback bounded; dead mirrors must not hold a successful lane open.
+    if(i>0&&fallbackAttempts>=2)break;
+    if(i>0)fallbackAttempts++;
+    try{
+      var found=await kaaResolveServer(ordered[i],lang,base);
+      if(Array.isArray(found)&&found.length){
+        return found.filter(function(item,index,all){
+          return all.findIndex(function(other){return other.url===item.url&&other.language===item.language;})===index;
+        });
+      }
+    }catch(error){
+      console.warn('[KickAssAnime] extractor error '+String(ordered[i].name||'')+': '+(error&&error.message||error));
     }
   }
-  var workers=[];
-  for(var i=0;i<Math.min(3,queue.length);i++)workers.push(worker());
-  await Promise.all(workers);
-  return output.filter(function(item,index,all){return all.findIndex(function(other){return other.url===item.url&&other.language===item.language;})===index;});
+  return [];
 }
 async function kaaStreams(anime,ep,ctx){
   var base=anime.base||kaaBases(ctx)[0],show=kaaSegment(anime.id),epId=kaaSegment(ep.id);
