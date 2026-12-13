@@ -73,7 +73,7 @@ test("KickAssAnime matches BCP-47 language tags for separate audio renditions", 
     "#EXTM3U",
     '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en-US",DEFAULT=YES,URI="audio/en.m3u8"',
     '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Japanese",LANGUAGE="ja-JP",DEFAULT=NO,URI="audio/ja.m3u8"'
-  ].join("\\n");
+  ].join("\n");
   assert.equal(
     provider.__test.kaaAudioRendition(master, "https://cdn.example/master.m3u8", ["eng", "en"]),
     "https://cdn.example/audio/en.m3u8"
