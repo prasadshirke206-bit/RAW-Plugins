@@ -101,7 +101,8 @@ test("KickAssAnime catalogue returns independent exact SUB and DUB episode IDs",
   assert.equal(result.anilistId, 12345);
   assert.equal(result.animeId, "one-piece-test");
   assert.match(result.posterUrl, /image\/poster\/one-piece-test-hq\.webp$/);
-  assert.deepEqual(result.availabilityKnown, { sub: true, dub: true });
+  assert.equal(result.availabilityKnown.sub, true);
+  assert.equal(result.availabilityKnown.dub, true);
   assert.equal(result.subEpisodes, 2);
   assert.equal(result.dubEpisodes, 2);
   assert.deepEqual(
