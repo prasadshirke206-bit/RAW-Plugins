@@ -39,4 +39,4 @@ test("KickAssAnime catalogue uses the Android two-argument call and preserves la
     "availabilityKnown:",
     "providerEpisodeId:String(item.id)"
   ]) assert.ok(source.includes(token), "missing catalogue contract token: " + token);
-});;
+});;;
