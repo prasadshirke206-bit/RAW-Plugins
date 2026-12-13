@@ -33,7 +33,7 @@ function loadHelpers(relativePath) {
 }
 
 test("manifest declares one QuickJS Anime lane per invocation", () => {
-  assert.equal(manifest.version, "1.14.2");
+  assert.equal(manifest.version, "1.14.3");
   assert.deepEqual(manifest.runtime.animeContract.modeExecution.modes, ["sub", "dub"]);
   assert.equal(manifest.runtime.animeContract.modeExecution.exactlyOneModePerCall, true);
   assert.equal(manifest.runtime.animeContract.modeExecution.combinedModeAllowed, false);
@@ -66,4 +66,18 @@ test("Animenosub filters all returned candidates to the requested episode lane",
 test("AnimeParadise explicitly remains SUB-only", () => {
   const { source } = loadHelpers("providers/anime/animeparadise.js");
   assert.match(source, /if\(!epNumber\|\|rawIsDub\(ctx\)\) return \[\]/);
+});
+
+
+test("HiAnime and KickAssAnime expose a separate catalogue entrypoint", () => {
+  for (const id of ["hianime", "kickassanime"]) {
+    const filename = path.join(root, "providers", "anime", id + ".js");
+    const source = fs.readFileSync(filename, "utf8");
+    assert.match(source, /async function getAnimeCatalogue/);
+    assert.match(source, /module\\.exports\\.getAnimeCatalogue=getAnimeCatalogue/);
+    const provider = manifest.providers.find(item => item.id === id);
+    assert.equal(provider.animeCatalogue, true);
+  }
+  assert.equal(manifest.runtime.animeContract.catalogueExecution.entrypoint, "getAnimeCatalogue");
+  assert.deepEqual(manifest.runtime.animeContract.catalogueExecution.lanes, ["sub", "dub"]);
 });
