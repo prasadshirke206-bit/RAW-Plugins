@@ -322,8 +322,21 @@ async function kaaEpisodePage(showSlug,page,lang,ctx,base){
 }
 async function kaaEpisodesForLanguage(anime,lang,ctx,base){
   var first=await kaaEpisodePage(anime.id,1,lang,ctx,base);
-  var pages=Array.isArray(first.pages)?Math.max(1,first.pages.length):1,all=Array.isArray(first.result)?first.result.slice():[];
-  for(var page=2;page<=pages;page++){var next=await kaaEpisodePage(anime.id,page,lang,ctx,base);if(Array.isArray(next.result))all=all.concat(next.result);}
+  var pages=Array.isArray(first.pages)?Math.max(1,first.pages.length):1;
+  var all=Array.isArray(first.result)?first.result.slice():[];
+  // The API returns a small fixed page count. Fetch remaining pages with a
+  // bounded worker pool instead of serial round-trips on long-running anime.
+  var cursor=2;
+  async function worker(){
+    while(cursor<=pages){
+      var page=cursor++;
+      var next=await kaaEpisodePage(anime.id,page,lang,ctx,base);
+      if(Array.isArray(next.result))all.push.apply(all,next.result);
+    }
+  }
+  var workers=[];
+  for(var i=0;i<Math.min(3,Math.max(0,pages-1));i++)workers.push(worker());
+  await Promise.all(workers);
   var seen={};return all.filter(function(e){var slug=String(e.slug||'');if(!slug||seen[slug])return false;seen[slug]=1;return true;})
     .sort(function(a,b){return Number(a.episode_number)-Number(b.episode_number);})
     .map(function(e){var n=e.episode_string||kaaNumber(e.episode_number);return {id:'ep-'+n+'-'+e.slug,number:String(n),title:e.title||'',translationMode:lang===KAA_LANG_DUB?'dub':'sub'};});
@@ -600,19 +613,20 @@ async function getAnimeCatalogue(anilistId, args) {
     if(!anime||!anime.id)return null;
     var base=anime.base||kaaBases(ctx)[0];
 
-    var subRows=[],dubRows=[],subKnown=false,dubKnown=false;
-    try{
-      subRows=await kaaEpisodesForLanguage(anime,KAA_LANG_SUB,ctx,base);
-      subKnown=true;
-    }catch(error){
-      console.warn('[KickAssAnime] SUB catalogue unavailable: '+(error&&error.message||error));
-    }
-    try{
-      dubRows=await kaaEpisodesForLanguage(anime,KAA_LANG_DUB,ctx,base);
-      dubKnown=true;
-    }catch(error){
-      console.warn('[KickAssAnime] DUB catalogue unavailable: '+(error&&error.message||error));
-    }
+    // SUB and DUB are independent upstream catalogues. Fetch them in parallel;
+    // failure of one lane must not delay or erase a successful result from the other.
+    var laneResults=await Promise.all([
+      kaaEpisodesForLanguage(anime,KAA_LANG_SUB,ctx,base).then(
+        function(rows){return {rows:rows,known:true};},
+        function(error){console.warn('[KickAssAnime] SUB catalogue unavailable: '+(error&&error.message||error));return {rows:[],known:false};}
+      ),
+      kaaEpisodesForLanguage(anime,KAA_LANG_DUB,ctx,base).then(
+        function(rows){return {rows:rows,known:true};},
+        function(error){console.warn('[KickAssAnime] DUB catalogue unavailable: '+(error&&error.message||error));return {rows:[],known:false};}
+      )
+    ]);
+    var subRows=laneResults[0].rows,dubRows=laneResults[1].rows;
+    var subKnown=laneResults[0].known,dubKnown=laneResults[1].known;
     if(!subKnown&&!dubKnown)return null;
 
     function catalogueRows(rows){
