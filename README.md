@@ -74,7 +74,7 @@ https://raw.githubusercontent.com/prasadshirke206-bit/RAW-Plugins/main/content-m
 
 Provider code and returned URLs are untrusted. Enforce host timeouts, cancellation, response-size limits, HTTPS policy and provider isolation. Do not expose secrets or bypass CAPTCHA, authentication, DRM or other access controls. Only expose quality, audio and subtitle options observed from source responses, manifests or actual MPV tracks.
 
-## Independent Japanese SUB / English DUB resolver lanes (1.14.3)
+## Independent Japanese SUB / English DUB resolver lanes (1.14.4)
 
 HiAnime and KickAssAnime accept exactly one translationMode per call: "sub" or "dub". RAW starts two separate provider-chain executions for the same AniList episode, one per mode. Each chain resolves the exact requested episode independently, and a provider must omit its lane when that exact episode has no matching source. Episode catalogue counts are never treated as a contiguous DUB prefix. A returned mode label is still only a provider declaration: RAW's HLS preflight must positively verify English audio before adding DUB to the UI, and MPV must expose a labelled English track at startup. An unlabeled native AAC track is not silently promoted to DUB. HiAnime can fall back to another configured server only within the same data-type (SUB stays SUB; DUB stays DUB).
 
@@ -89,3 +89,10 @@ The two lanes have independent provider health scopes, preflight caches and fall
 KickAssAnime exports the optional Android-host entrypoint `getAnimeCatalogue(anilistId, context)`, declared on its provider entry as `animeCatalogueEntrypoint: "getAnimeCatalogue"`. The host supplies the context through `globalThis.__CALL_ARGS__` and requires the response identity fields `providerId`, numeric `anilistId`, `animeId` and `title`, plus `availabilityKnown` and `episodesByMode`. Each SUB/DUB row carries its own `number` and provider-native `providerEpisodeId`.
 
 KickAssAnime reads the Japanese `ja-JP` and English `en-US` episode endpoints independently. Counts are derived from those exact lane-specific rows; a failed lane remains unknown and is never reported as zero. The Android app only displays lanes backed by exact provider episode IDs. HiAnime remains available in the independent playback resolver lanes, but it is not used as the catalogue source because its episode-mode availability requires per-episode server probing.
+
+
+## KickAssAnime HLS track handling (1.14.4)
+
+KickAssAnime returns the direct video variants when the selected Japanese or English audio rendition is a separate HLS playlist. RAW attaches that exact language playlist as an external audio source instead of asking MPV to interpret the provider's entire multivariant master twice. Subtitle extraction accepts indexed player fields beyond array index zero and allows additional serialized fields between `language`, `name`, and `src`.
+
+The Android host validates suspicious image-looking HLS segments by payload signature. A filename such as `.ts.jpg` is not rejected when the bytes are MPEG-TS, but actual JPEG/PNG/GIF/WebP image sequences are rejected as neither video nor audio.
