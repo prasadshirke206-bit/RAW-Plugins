@@ -84,6 +84,7 @@ test("HiAnime catalogue uses exact SUB/DUB search badge counts and does not infe
     subEpisodes: 1180,
     dubEpisodes: 1163,
     episodesByMode: { sub: [], dub: [] },
+    availabilityKnown: { sub: true, dub: true },
     catalogueMode: "counts"
   });
   const unavailable = helpers.hianimeCatalogue({ id: "x", title: "X" }, 21, "counts");
