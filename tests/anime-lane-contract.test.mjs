@@ -98,10 +98,15 @@ test("KickAssAnime catalogue maps exact lane episode IDs without assuming a DUB 
     { number: "3", id: "ep-3-c", title: "Three" },
     { number: "8", id: "ep-8-h", title: "Eight" }
   ];
-  const mapped = helpers.kaaCatalogueRows({ id: "one-piece", title: "One Piece" }, "dub", rows);
-  assert.equal(mapped.subEpisodes, null);
+  const mapped = helpers.kaaCatalogueRows({ id: "one-piece", title: "One Piece" }, 21, [], rows);
+  assert.equal(mapped.anilistId, 21);
+  assert.equal(mapped.subEpisodes, 0);
   assert.equal(mapped.dubEpisodes, 3);
   assert.deepEqual(mapped.episodesByMode.sub, []);
   assert.deepEqual(mapped.episodesByMode.dub.map(e => e.number), ["1", "3", "8"]);
   assert.deepEqual(mapped.episodesByMode.dub.map(e => e.providerEpisodeId), ["ep-1-a", "ep-3-c", "ep-8-h"]);
+  const partial = helpers.kaaCatalogueRows({ id: "one-piece", title: "One Piece" }, 21, null, rows);
+  assert.equal(partial.subEpisodes, null);
+  assert.equal(partial.availabilityKnown.sub, false);
+  assert.equal(partial.availabilityKnown.dub, true);
 });
