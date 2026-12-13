@@ -292,9 +292,8 @@ function hianimeCatalogue(anime, anilistId, catalogueMode) {
   var sub = Number.isInteger(anime && anime.subEpisodes) ? Math.max(0, anime.subEpisodes) : null;
   var dub = Number.isInteger(anime && anime.dubEpisodes) ? Math.max(0, anime.dubEpisodes) : null;
   if (sub === null && dub === null) return null;
-  // Search badges are exact upstream lane counts. The general episode index is
-  // not split by language, so this provider intentionally reports counts only.
-  return {
+  // Search badges are exact upstream counts; unavailable lane counts remain null.
+  var result = {
     providerId: PROVIDER_ID,
     anilistId: Number(anilistId),
     animeId: String(anime.id),
@@ -303,8 +302,10 @@ function hianimeCatalogue(anime, anilistId, catalogueMode) {
     subEpisodes: sub,
     dubEpisodes: dub,
     episodesByMode: { sub: [], dub: [] },
+    availabilityKnown: { sub: sub !== null, dub: dub !== null },
     catalogueMode: catalogueMode
   };
+  return result;
 }
 async function getAnimeCatalogue(anilistId, extraArgs) {
   try {
