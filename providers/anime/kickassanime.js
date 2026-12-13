@@ -282,22 +282,26 @@ async function kaaSearch(query,ctx){
     return results.filter(function(hit){var locales=Array.isArray(hit.locales)?hit.locales:[];return hit.slug&&(wanted.some(function(lang){return locales.includes(lang);})||(wanted.includes(KAA_LANG_SUB)&&locales.length===0));}).map(function(hit){return kaaToAnime(hit,base);});
   });
 }
-function kaaCatalogueRows(anime, mode, rows) {
+function kaaCatalogueRows(anime, anilistId, subRows, dubRows) {
+  var subKnown = subRows !== null, dubKnown = dubRows !== null;
+  function mapRows(rows) {
+    return rows.map(function(e) {
+      return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
+    });
+  }
   return {
     providerId: PROVIDER_ID,
+    anilistId: Number(anilistId),
     animeId: String(anime.id),
     title: String(anime.title || ''),
     posterUrl: anime.coverUrl || null,
-    subEpisodes: mode === 'sub' ? rows.length : null,
-    dubEpisodes: mode === 'dub' ? rows.length : null,
+    subEpisodes: subKnown ? subRows.length : null,
+    dubEpisodes: dubKnown ? dubRows.length : null,
     episodesByMode: {
-      sub: mode === 'sub' ? rows.map(function(e) {
-        return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
-      }) : [],
-      dub: mode === 'dub' ? rows.map(function(e) {
-        return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
-      }) : []
-    }
+      sub: subKnown ? mapRows(subRows) : [],
+      dub: dubKnown ? mapRows(dubRows) : []
+    },
+    availabilityKnown: { sub: subKnown, dub: dubKnown }
   };
 }
 async function getAnimeCatalogue(anilistId, extraArgs) {
@@ -315,26 +319,7 @@ async function getAnimeCatalogue(anilistId, extraArgs) {
     var subRows = results[0].status === 'fulfilled' ? results[0].value : null;
     var dubRows = results[1].status === 'fulfilled' ? results[1].value : null;
     if (subRows === null && dubRows === null) return null;
-    var subCount = subRows === null ? null : subRows.length;
-    var dubCount = dubRows === null ? null : dubRows.length;
-    return {
-      providerId: PROVIDER_ID,
-      anilistId: requestedId,
-      animeId: String(anime.id),
-      title: String(anime.title || ''),
-      posterUrl: anime.coverUrl || null,
-      subEpisodes: subCount,
-      dubEpisodes: dubCount,
-      episodesByMode: {
-        sub: subRows === null ? [] : subRows.map(function(e) {
-          return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
-        }),
-        dub: dubRows === null ? [] : dubRows.map(function(e) {
-          return { number: String(e.number), providerEpisodeId: String(e.id), title: String(e.title || '') };
-        })
-      },
-      availabilityKnown: { sub: subRows !== null, dub: dubRows !== null }
-    };
+    return kaaCatalogueRows(anime, requestedId, subRows, dubRows);
   } catch (e) {
     console.warn('[KickAssAnime] catalogue unavailable: ' + (e && e.message || e));
     return null;
