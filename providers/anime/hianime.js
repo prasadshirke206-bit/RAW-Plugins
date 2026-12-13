@@ -288,6 +288,41 @@ function hianimeSearchPageRows(html,base){
   }
   return rows;
 }
+function hianimeCatalogue(anime, anilistId, catalogueMode) {
+  var sub = Number.isInteger(anime && anime.subEpisodes) ? Math.max(0, anime.subEpisodes) : null;
+  var dub = Number.isInteger(anime && anime.dubEpisodes) ? Math.max(0, anime.dubEpisodes) : null;
+  if (sub === null && dub === null) return null;
+  // Search badges are exact upstream counts; unavailable lane counts remain null.
+  var result = {
+    providerId: PROVIDER_ID,
+    anilistId: Number(anilistId),
+    animeId: String(anime.id),
+    title: String(anime.title || ''),
+    posterUrl: anime.coverUrl || null,
+    subEpisodes: sub,
+    dubEpisodes: dub,
+    episodesByMode: { sub: [], dub: [] },
+    availabilityKnown: { sub: sub !== null, dub: dub !== null },
+    catalogueMode: catalogueMode
+  };
+  return result;
+}
+async function getAnimeCatalogue(anilistId, extraArgs) {
+  try {
+    var ctx = rawContext(extraArgs);
+    var id = String(ctx.anilistId || anilistId || '').trim();
+    if (!/^[1-9][0-9]*$/.test(id)) return null;
+    var requestedId = Number(id);
+    // Uses the same search result row and AniList identity matcher as playback.
+    var selected = await hianimeSelect(ctx);
+    if (!selected || !selected.id) return null;
+    var result = hianimeCatalogue(selected, requestedId, String(ctx.catalogueMode || 'counts'));
+    return result && result.anilistId === requestedId ? result : null;
+  } catch (e) {
+    console.warn('[HiAnime] catalogue unavailable: ' + (e && e.message || e));
+    return null;
+  }
+}
 async function hianimeSearch(query,ctx){
   return rawWithMirrors(hianimeBases(ctx),async function(base){
     var url=base+'/search?keyword='+encodeURIComponent(String(query).trim()).replace(/%20/g,'+');
@@ -438,4 +473,5 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   }catch(e){console.warn('[HiAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
-module.exports.__test={hianimeParseAudioRenditions:hianimeParseAudioRenditions,hianimeRequestedMode:hianimeRequestedMode};
+module.exports.getAnimeCatalogue=getAnimeCatalogue;
+module.exports.__test={hianimeParseAudioRenditions:hianimeParseAudioRenditions,hianimeRequestedMode:hianimeRequestedMode,hianimeCatalogue:hianimeCatalogue};

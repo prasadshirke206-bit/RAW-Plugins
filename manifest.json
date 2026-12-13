@@ -1,9 +1,9 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.14.2",
+  "version": "1.14.3",
   "manifestVersion": 1,
-  "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime, with separate content-provider contracts planned for reading sources.",
+  "description": "Official JavaScript providers for RAW movie, TV, and AniList anime playback, with an optional lane-aware anime catalogue API.",
   "app": {
     "id": "com.unfilteredraw.app",
     "minimumVersion": "1.0.0"
@@ -54,6 +54,20 @@
           "translationMode",
           "providerId"
         ]
+      },
+      "catalogueExecution": {
+        "strategy": "optional-provider-catalogue-method",
+        "entrypoint": "getAnimeCatalogue",
+        "requestContext": "globalThis.__CALL_ARGS__",
+        "requestField": "catalogueMode",
+        "modes": [
+          "counts",
+          "episodes"
+        ],
+        "resultSchema": "schemas/anime-catalogue.schema.json",
+        "missingMethodMeans": "unknown",
+        "failedLaneMeans": "unknown",
+        "exactEpisodeIDsRequiredForEpisodeLists": true
       }
     }
   },
@@ -339,7 +353,7 @@
       "id": "hianime",
       "name": "HiAnime",
       "description": "AniList-bound HiAnime provider. One QuickJS call resolves exactly one requested lane (SUB or DUB) for the exact episode; SUB/DUB are never combined.",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -357,13 +371,14 @@
       "animePlaybackModes": [
         "sub",
         "dub"
-      ]
+      ],
+      "animeCatalogueEntrypoint": "getAnimeCatalogue"
     },
     {
       "id": "kickassanime",
       "name": "KickAssAnime",
       "description": "AniList-bound KickAssAnime provider. One QuickJS call fetches only the requested locale's episode list and resolves one exact episode lane (SUB or DUB).",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "author": "Animadroid port",
       "formats": [
         "m3u8"
@@ -381,7 +396,8 @@
       "animePlaybackModes": [
         "sub",
         "dub"
-      ]
+      ],
+      "animeCatalogueEntrypoint": "getAnimeCatalogue"
     },
     {
       "id": "animeparadise",
