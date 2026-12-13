@@ -582,4 +582,5 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   }catch(e){console.warn('[KickAssAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
+module.exports.getAnimeCatalogue=getAnimeCatalogue;
 module.exports.__test={kaaAudioRendition:kaaAudioRendition,kaaRequestedModes:kaaRequestedModes};
