@@ -371,7 +371,7 @@ function kaaAudioRendition(master,masterUrl,languages){
   var wanted=languages.map(kaaNormalizeAudioLanguage).filter(Boolean);
   var lines=String(master||'').split(/\r?\n/);
   for(var i=0;i<lines.length;i++){
-    var line=lines[i].trim();if(line.indexOf('#EXT-X-MEDIA:')!==0||!/\\bTYPE=AUDIO\\b/i.test(line))continue;
+    var line=lines[i].trim();if(line.indexOf('#EXT-X-MEDIA:')!==0||!/\bTYPE=AUDIO\b/i.test(line))continue;
     var lang=/LANGUAGE="([^"]*)"/i.exec(line),uri=/URI="([^"]*)"/i.exec(line);
     if(lang&&uri&&wanted.includes(kaaNormalizeAudioLanguage(lang[1]))&&uri[1])return rawAbsolute(masterUrl,uri[1]);
   }
