@@ -25,3 +25,16 @@ test("KickAssAnime resolves exact locale-specific episode IDs and keeps SUB/DUB 
   assert.match(source, /modes\.length!==1/);
   assert.match(source, /episodes\.filter/);
 });
+
+
+test("KickAssAnime catalogue uses the Android two-argument call and preserves lane-specific provider IDs", () => {
+  assert.match(source, /async function getAnimeCatalogue\\(anilistId, args\\)/);
+  assert.match(source, /ctx\\.catalogueMode='episodes'/);
+  assert.match(source, /KAA_LANG_SUB/);
+  assert.match(source, /KAA_LANG_DUB/);
+  assert.match(source, /animeId:String\\(anime\\.id\\)/);
+  assert.match(source, /subEpisodes:subKnown\\?subRows\\.length:null/);
+  assert.match(source, /dubEpisodes:dubKnown\\?dubRows\\.length:null/);
+  assert.match(source, /availabilityKnown:/);
+  assert.match(source, /providerEpisodeId:String\\(item\\.id\\)/);
+});
