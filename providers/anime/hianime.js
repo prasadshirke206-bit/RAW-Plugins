@@ -419,67 +419,6 @@ function hianimeRequestedMode(ctx){
   var value=String(ctx.translationMode||ctx.audioPreference||ctx.preferredAudio||'sub').toLowerCase();
   return value==='sub'||value==='dub'?value:null;
 }
-// Catalogue API used by RAW's details/search/home UI. The provider's
-// aggregate counters are informational only; lane availability is based on
-// explicit per-episode data-type evidence, not a contiguous DUB prefix.
-async function getAnimeCatalogue(anilistId, mediaType, season, episode, extraArgs) {
-  try {
-    var ctx = rawEnsureAnimeRequest(rawContext(extraArgs), anilistId, episode || 1);
-    if (mediaType !== 'anime' || !/^\\d+$/.test(String(ctx.anilistId || anilistId || ''))) return null;
-    var anime = await hianimeSelect(ctx);
-    if (!anime) return null;
-    var base = anime.raw.base || anime.base;
-    var body = await rawRequestText(base + '/api/theme/episode/list/' + hianimeSlugNumeric(anime.id), {
-      headers: { 'User-Agent': RAW_UA, 'Referer': base + '/', 'Accept': 'application/json, */*' }
-    });
-    var $ = cheerio.load(hianimeHtmlPayload(body));
-    var rawEpisodes = [];
-    $('.ep-item').each(function(i, el) {
-      var number = Number(String($(el).attr('data-number') || '').trim());
-      var id = String($(el).attr('data-id') || '').trim();
-      var href = String($(el).attr('href') || '');
-      var title = String($(el).attr('title') || '').trim();
-      if (id && Number.isFinite(number) && number > 0) rawEpisodes.push({ id: id, number: number, href: href, title: title });
-    });
-    var seen = {};
-    rawEpisodes = rawEpisodes.filter(function(item) {
-      if (seen[item.id + '|' + item.number]) return false;
-      seen[item.id + '|' + item.number] = true;
-      return true;
-    }).sort(function(a,b) { return a.number - b.number; });
-
-    // The HiAnime episode-list response is shared by both lanes. An episode is
-    // advertised in a lane only after the matching watch page exposes the
-    // corresponding data-type server for that exact episode.
-    var sub = [], dub = [];
-    for (var i = 0; i < rawEpisodes.length; i++) {
-      var item = rawEpisodes[i];
-      var watchUrl = base + '/watch/' + encodeURIComponent(anime.id) + '?ep=' + encodeURIComponent(item.id);
-      var page = await rawRequestText(watchUrl, {
-        headers: { 'User-Agent': RAW_UA, 'Referer': base + '/', 'Accept-Language': 'en-US,en;q=0.9' }
-      });
-      var pageText = hianimeHtmlPayload(page);
-      if (/data-type=["']sub["']/i.test(pageText)) sub.push({ id: item.id, number: item.number, title: item.title });
-      // DUB also needs explicit English audio in its source HLS inventory; this
-      // endpoint check only identifies the exact episode's DUB server option.
-      if (/data-type=["']dub["']/i.test(pageText)) dub.push({ id: item.id, number: item.number, title: item.title });
-    }
-    return {
-      providerId: PROVIDER_ID,
-      anilistId: String(ctx.anilistId || anilistId),
-      title: String(anime.title || ''),
-      coverUrl: anime.coverUrl || null,
-      sub: { episodes: sub, episodeCount: sub.length, available: sub.length > 0 },
-      dub: { episodes: dub, episodeCount: dub.length, available: dub.length > 0 },
-      subEpisodes: sub.length,
-      dubEpisodes: dub.length
-    };
-  } catch (error) {
-    console.warn('[HiAnime] catalogue unavailable: ' + (error && error.message || error));
-    return null;
-  }
-}
-
 async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   try{
     var ctx=rawEnsureAnimeRequest(rawContext(extraArgs),anilistId,episode);if(mediaType!=='anime'||!/^[0-9]+$/.test(String(ctx.anilistId||anilistId||'')))return [];
@@ -499,5 +438,4 @@ async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   }catch(e){console.warn('[HiAnime] '+(e&&e.message||e));return [];}
 }
 module.exports.getStreams=getStreams;
-module.exports.getAnimeCatalogue=getAnimeCatalogue;
 module.exports.__test={hianimeParseAudioRenditions:hianimeParseAudioRenditions,hianimeRequestedMode:hianimeRequestedMode};

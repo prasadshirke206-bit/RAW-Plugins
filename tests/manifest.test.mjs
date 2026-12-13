@@ -134,9 +134,11 @@ test("Anime provider manifest declares exact RAW playback lane capabilities", ()
   assert.equal(manifest.runtime.animeContract.modeExecution.exactlyOneModePerCall, true);
   assert.equal(manifest.runtime.animeContract.modeExecution.combinedModeAllowed, false);
   assert.equal(manifest.runtime.animeContract.catalogueExecution.entrypoint, "getAnimeCatalogue");
-  assert.deepEqual(manifest.runtime.animeContract.catalogueExecution.lanes, ["sub", "dub"]);
-  assert.equal(providers.get("hianime") && manifest.providers.find(p => p.id === "hianime").animeCatalogue, true);
-  assert.equal(manifest.providers.find(p => p.id === "kickassanime").animeCatalogue, true);
+  assert.equal(manifest.runtime.animeContract.catalogueExecution.requestContext, "globalThis.__CALL_ARGS__");
+  assert.equal(manifest.runtime.animeContract.catalogueExecution.missingMethodMeans, "unknown");
+  assert.equal(manifest.runtime.animeContract.catalogueExecution.failedLaneMeans, "unknown");
+  assert.equal(manifest.providers.find(p => p.id === "kickassanime").animeCatalogueEntrypoint, "getAnimeCatalogue");
+  assert.equal(manifest.providers.find(p => p.id === "hianime").animeCatalogueEntrypoint, undefined);
 });
 
 test("GPL-3.0 license and Animadroid attribution are included", () => {
