@@ -86,4 +86,4 @@ test("KickAssAnime exposes the Android-compatible independent episode catalogue"
   assert.equal(manifest.runtime.animeContract.catalogueExecution.requestContext, "globalThis.__CALL_ARGS__");
   assert.equal(manifest.providers.find(item => item.id === "kickassanime").animeCatalogueEntrypoint, "getAnimeCatalogue");
   assert.equal(manifest.providers.find(item => item.id === "hianime").animeCatalogueEntrypoint, undefined);
-});;
+});;;
