@@ -98,7 +98,7 @@ test("KickAssAnime catalogue maps exact lane episode IDs without assuming a DUB 
     { number: "3", id: "ep-3-c", title: "Three" },
     { number: "8", id: "ep-8-h", title: "Eight" }
   ];
-  const mapped = helpers.kaaCatalogueRows({ id: "one-piece", title: "One Piece" }, 21, [], rows);
+  const mapped = helpers.kaaCatalogueRows({ id: "one-piece", title: "One Piece" }, 21, rows, rows);
   assert.equal(mapped.anilistId, 21);
   assert.equal(mapped.subEpisodes, 0);
   assert.equal(mapped.dubEpisodes, 3);
