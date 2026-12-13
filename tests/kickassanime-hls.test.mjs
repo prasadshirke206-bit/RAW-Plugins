@@ -65,3 +65,21 @@ test("KickAssAnime master parser returns direct variant URLs for the host player
   );
   assert.equal(parsed.audio, "https://cdn.example/audio/en.m3u8");
 });
+
+
+test("KickAssAnime matches BCP-47 language tags for separate audio renditions", () => {
+  const provider = loadProvider();
+  const master = [
+    "#EXTM3U",
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en-US",DEFAULT=YES,URI="audio/en.m3u8"',
+    '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Japanese",LANGUAGE="ja-JP",DEFAULT=NO,URI="audio/ja.m3u8"'
+  ].join("\\n");
+  assert.equal(
+    provider.__test.kaaAudioRendition(master, "https://cdn.example/master.m3u8", ["eng", "en"]),
+    "https://cdn.example/audio/en.m3u8"
+  );
+  assert.equal(
+    provider.__test.kaaAudioRendition(master, "https://cdn.example/master.m3u8", ["jpn", "ja"]),
+    "https://cdn.example/audio/ja.m3u8"
+  );
+});
