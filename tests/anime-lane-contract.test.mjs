@@ -33,7 +33,7 @@ function loadHelpers(relativePath) {
 }
 
 test("manifest declares one QuickJS Anime lane per invocation", () => {
-  assert.equal(manifest.version, "1.14.2");
+  assert.equal(manifest.version, "1.14.3");
   assert.deepEqual(manifest.runtime.animeContract.modeExecution.modes, ["sub", "dub"]);
   assert.equal(manifest.runtime.animeContract.modeExecution.exactlyOneModePerCall, true);
   assert.equal(manifest.runtime.animeContract.modeExecution.combinedModeAllowed, false);
@@ -75,7 +75,7 @@ test("HiAnime catalogue uses exact SUB/DUB search badge counts and does not infe
     id: "one-piece-100", title: "One Piece", coverUrl: "https://img.example/poster.jpg",
     subEpisodes: 1180, dubEpisodes: 1163
   }, 21, "counts");
-  assert.deepEqual(result, {
+  assert.equal(JSON.stringify(result), JSON.stringify({
     providerId: "hianime",
     anilistId: 21,
     animeId: "one-piece-100",
@@ -86,7 +86,7 @@ test("HiAnime catalogue uses exact SUB/DUB search badge counts and does not infe
     episodesByMode: { sub: [], dub: [] },
     availabilityKnown: { sub: true, dub: true },
     catalogueMode: "counts"
-  });
+  }));
   const unavailable = helpers.hianimeCatalogue({ id: "x", title: "X" }, 21, "counts");
   assert.equal(unavailable, null);
 });
@@ -102,9 +102,9 @@ test("KickAssAnime catalogue maps exact lane episode IDs without assuming a DUB 
   assert.equal(mapped.anilistId, 21);
   assert.equal(mapped.subEpisodes, 0);
   assert.equal(mapped.dubEpisodes, 3);
-  assert.deepEqual(mapped.episodesByMode.sub, []);
-  assert.deepEqual(mapped.episodesByMode.dub.map(e => e.number), ["1", "3", "8"]);
-  assert.deepEqual(mapped.episodesByMode.dub.map(e => e.providerEpisodeId), ["ep-1-a", "ep-3-c", "ep-8-h"]);
+  assert.equal(JSON.stringify(mapped.episodesByMode.sub), "[]");
+  assert.equal(JSON.stringify(mapped.episodesByMode.dub.map(e => e.number)), JSON.stringify(["1", "3", "8"]));
+  assert.equal(JSON.stringify(mapped.episodesByMode.dub.map(e => e.providerEpisodeId)), JSON.stringify(["ep-1-a", "ep-3-c", "ep-8-h"]));
   const partial = helpers.kaaCatalogueRows({ id: "one-piece", title: "One Piece" }, 21, null, rows);
   assert.equal(partial.subEpisodes, null);
   assert.equal(partial.availabilityKnown.sub, false);
