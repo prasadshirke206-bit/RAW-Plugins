@@ -517,6 +517,51 @@ async function kaaStreams(anime,ep,ctx){
   var servers=Array.isArray(episode.servers)?episode.servers:[];
   return await kaaResolveServers(servers,lang,base);
 }
+// Catalogue API used by RAW's details/search/home UI. Each lane returns its own
+// exact episode IDs and count; never infer DUB coverage from a prefix/count.
+async function getAnimeCatalogue(anilistId, mediaType, season, episode, extraArgs) {
+  try {
+    var ctx = rawEnsureAnimeRequest(rawContext(extraArgs), anilistId, episode || 1);
+    if (mediaType !== 'anime' || !/^[0-9]+$/.test(String(ctx.anilistId || anilistId || ''))) return null;
+    var anime = await kaaSelect(ctx);
+    if (!anime) return null;
+    var base = anime.base || kaaBases(ctx)[0];
+    var lanes = {};
+    for (var modeIndex = 0; modeIndex < 2; modeIndex++) {
+      var mode = modeIndex === 0 ? 'sub' : 'dub';
+      var laneContext = Object.assign({}, ctx, { translationMode: mode });
+      var laneAnime = anime;
+      var episodes = await kaaEpisodes(laneAnime, laneContext);
+      lanes[mode] = {
+        episodes: episodes.map(function(item) {
+          return {
+            id: String(item.id),
+            number: Number(item.number),
+            title: String(item.title || '')
+          };
+        }),
+        episodeCount: episodes.length,
+        available: episodes.length > 0
+      };
+    }
+    return {
+      providerId: PROVIDER_ID,
+      anilistId: String(ctx.anilistId || anilistId),
+      title: String(anime.title || ''),
+      coverUrl: anime.coverUrl || null,
+      year: anime.year || null,
+      sub: lanes.sub,
+      dub: lanes.dub,
+      // Counts are derived only from the corresponding lane's actual episode rows.
+      subEpisodes: lanes.sub.episodeCount,
+      dubEpisodes: lanes.dub.episodeCount
+    };
+  } catch (error) {
+    console.warn('[KickAssAnime] catalogue unavailable: ' + (error && error.message || error));
+    return null;
+  }
+}
+
 async function getStreams(anilistId,mediaType,season,episode,extraArgs){
   try{
     var ctx=rawEnsureAnimeRequest(rawContext(extraArgs),anilistId,episode);if(mediaType!=='anime'||!/^[0-9]+$/.test(String(ctx.anilistId||anilistId||'')))return [];
