@@ -67,3 +67,40 @@ test("AnimeParadise explicitly remains SUB-only", () => {
   const { source } = loadHelpers("providers/anime/animeparadise.js");
   assert.match(source, /if\(!epNumber\|\|rawIsDub\(ctx\)\) return \[\]/);
 });
+
+
+test("HiAnime catalogue uses exact SUB/DUB search badge counts and does not infer episode prefix rows", () => {
+  const { helpers } = loadHelpers("providers/anime/hianime.js");
+  const result = helpers.hianimeCatalogue({
+    id: "one-piece-100", title: "One Piece", coverUrl: "https://img.example/poster.jpg",
+    subEpisodes: 1180, dubEpisodes: 1163
+  }, 21, "counts");
+  assert.deepEqual(result, {
+    providerId: "hianime",
+    anilistId: 21,
+    animeId: "one-piece-100",
+    title: "One Piece",
+    posterUrl: "https://img.example/poster.jpg",
+    subEpisodes: 1180,
+    dubEpisodes: 1163,
+    episodesByMode: { sub: [], dub: [] },
+    catalogueMode: "counts"
+  });
+  const unavailable = helpers.hianimeCatalogue({ id: "x", title: "X" }, 21, "counts");
+  assert.equal(unavailable, null);
+});
+
+test("KickAssAnime catalogue maps exact lane episode IDs without assuming a DUB prefix", () => {
+  const { helpers } = loadHelpers("providers/anime/kickassanime.js");
+  const rows = [
+    { number: "1", id: "ep-1-a", title: "One" },
+    { number: "3", id: "ep-3-c", title: "Three" },
+    { number: "8", id: "ep-8-h", title: "Eight" }
+  ];
+  const mapped = helpers.kaaCatalogueRows({ id: "one-piece", title: "One Piece" }, "dub", rows);
+  assert.equal(mapped.subEpisodes, null);
+  assert.equal(mapped.dubEpisodes, 3);
+  assert.deepEqual(mapped.episodesByMode.sub, []);
+  assert.deepEqual(mapped.episodesByMode.dub.map(e => e.number), ["1", "3", "8"]);
+  assert.deepEqual(mapped.episodesByMode.dub.map(e => e.providerEpisodeId), ["ep-1-a", "ep-3-c", "ep-8-h"]);
+});
