@@ -371,7 +371,8 @@
       "animePlaybackModes": [
         "sub",
         "dub"
-      ]
+      ],
+      "animeCatalogueEntrypoint": "getAnimeCatalogue"
     },
     {
       "id": "kickassanime",
@@ -395,7 +396,8 @@
       "animePlaybackModes": [
         "sub",
         "dub"
-      ]
+      ],
+      "animeCatalogueEntrypoint": "getAnimeCatalogue"
     },
     {
       "id": "animeparadise",
