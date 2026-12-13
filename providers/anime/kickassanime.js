@@ -273,13 +273,32 @@ function kaaRequestedModes(ctx){
   if(v!=='sub'&&v!=='dub')return [];
   return [v];
 }
-function kaaToAnime(hit,base){var slug=String(hit.slug||'');return {id:slug,title:String(hit.title_en||hit.title||slug),matchTitles:[hit.title_en,hit.title,slug].filter(Boolean),coverUrl:hit.poster&&hit.poster.hq?rawAbsolute(base,hit.poster.hq):null,year:hit.year,raw:hit,base:base};}
+function kaaPosterUrl(hit,base){
+  var value=hit&&hit.poster&&(hit.poster.hq||hit.poster.sm);
+  if(!value)return null;
+  var raw=String(value).trim();
+  if(raw.indexOf('https://')===0||raw.indexOf('http://')===0)return raw;
+  if(raw.charAt(0)==='/')return rawAbsolute(base,raw);
+  raw=raw.split('/').filter(Boolean).pop()||raw;
+  var lower=raw.toLowerCase();
+  ['.webp','.jpeg','.jpg'].forEach(function(suffix){
+    if(lower.endsWith(suffix)){raw=raw.slice(0,-suffix.length);lower=raw.toLowerCase();}
+  });
+  return rawAbsolute(base,'/image/poster/'+encodeURIComponent(raw)+'.webp');
+}
+function kaaToAnime(hit,base){var slug=String(hit.slug||'');return {id:slug,title:String(hit.title_en||hit.title||slug),matchTitles:[hit.title_en,hit.title,slug].filter(Boolean),coverUrl:kaaPosterUrl(hit,base),year:hit.year,raw:hit,base:base};}
 async function kaaSearch(query,ctx){
   return rawWithMirrors(kaaBases(ctx),async function(base){
     var body=JSON.stringify({query:String(query).trim()}),data=await rawRequestJson(base+'/api/fsearch',{method:'POST',headers:{'User-Agent':RAW_UA,'Accept':'application/json, */*','Content-Type':'application/json','Referer':base+'/'},body:body});
     var results=data&&data.result||[];if(!Array.isArray(results))return [];
+    var catalogueLookup=String(ctx.catalogueMode||'').toLowerCase()==='episodes';
     var modes=kaaRequestedModes(ctx),wanted=modes.map(function(mode){return mode==='dub'?KAA_LANG_DUB:KAA_LANG_SUB;});
-    return results.filter(function(hit){var locales=Array.isArray(hit.locales)?hit.locales:[];return hit.slug&&(wanted.some(function(lang){return locales.includes(lang);})||(wanted.includes(KAA_LANG_SUB)&&locales.length===0));}).map(function(hit){return kaaToAnime(hit,base);});
+    return results.filter(function(hit){
+      if(!hit.slug)return false;
+      if(catalogueLookup)return true;
+      var locales=Array.isArray(hit.locales)?hit.locales:[];
+      return wanted.some(function(lang){return locales.includes(lang);})||(wanted.includes(KAA_LANG_SUB)&&locales.length===0);
+    }).map(function(hit){return kaaToAnime(hit,base);});
   });
 }
 async function kaaSelect(ctx){return rawSelectAnime(ctx,PROVIDER_ID,PROVIDER_NAME,function(q){return kaaSearch(q,ctx);},async function(id,row){
@@ -519,45 +538,60 @@ async function kaaStreams(anime,ep,ctx){
 }
 // Catalogue API used by RAW's details/search/home UI. Each lane returns its own
 // exact episode IDs and count; never infer DUB coverage from a prefix/count.
-async function getAnimeCatalogue(anilistId, mediaType, season, episode, extraArgs) {
+// Android calls this optional entrypoint as getAnimeCatalogue(anilistId, context).
+// Each lane is fetched from its own locale endpoint and keeps its own provider episode IDs.
+async function getAnimeCatalogue(anilistId, args) {
   try {
-    var ctx = rawEnsureAnimeRequest(rawContext(extraArgs), anilistId, episode || 1);
-    if (mediaType !== 'anime' || !/^[0-9]+$/.test(String(ctx.anilistId || anilistId || ''))) return null;
-    var anime = await kaaSelect(ctx);
-    if (!anime) return null;
-    var base = anime.base || kaaBases(ctx)[0];
-    var lanes = {};
-    for (var modeIndex = 0; modeIndex < 2; modeIndex++) {
-      var mode = modeIndex === 0 ? 'sub' : 'dub';
-      var laneContext = Object.assign({}, ctx, { translationMode: mode });
-      var laneAnime = anime;
-      var episodes = await kaaEpisodes(laneAnime, laneContext);
-      lanes[mode] = {
-        episodes: episodes.map(function(item) {
-          return {
-            id: String(item.id),
-            number: Number(item.number),
-            title: String(item.title || '')
-          };
-        }),
-        episodeCount: episodes.length,
-        available: episodes.length > 0
-      };
+    var ctx=rawEnsureAnimeRequest(rawContext(args),anilistId,1);
+    var canonicalId=String(anilistId||ctx.anilistId||'').trim();
+    if(!/^[0-9]+$/.test(canonicalId)||String(ctx.mediaType||'anime')!=='anime')return null;
+    ctx.catalogueMode='episodes';
+
+    // Catalogue identity lookup must not filter the show by SUB-only or DUB-only locale.
+    var anime=await kaaSelect(ctx);
+    if(!anime||!anime.id)return null;
+    var base=anime.base||kaaBases(ctx)[0];
+
+    var subRows=[],dubRows=[],subKnown=false,dubKnown=false;
+    try{
+      subRows=await kaaEpisodesForLanguage(anime,KAA_LANG_SUB,ctx,base);
+      subKnown=true;
+    }catch(error){
+      console.warn('[KickAssAnime] SUB catalogue unavailable: '+(error&&error.message||error));
+    }
+    try{
+      dubRows=await kaaEpisodesForLanguage(anime,KAA_LANG_DUB,ctx,base);
+      dubKnown=true;
+    }catch(error){
+      console.warn('[KickAssAnime] DUB catalogue unavailable: '+(error&&error.message||error));
+    }
+    if(!subKnown&&!dubKnown)return null;
+
+    function catalogueRows(rows){
+      return rows.map(function(item){
+        return {
+          number:String(item.number),
+          providerEpisodeId:String(item.id),
+          title:String(item.title||'')
+        };
+      });
     }
     return {
-      providerId: PROVIDER_ID,
-      anilistId: String(ctx.anilistId || anilistId),
-      title: String(anime.title || ''),
-      coverUrl: anime.coverUrl || null,
-      year: anime.year || null,
-      sub: lanes.sub,
-      dub: lanes.dub,
-      // Counts are derived only from the corresponding lane's actual episode rows.
-      subEpisodes: lanes.sub.episodeCount,
-      dubEpisodes: lanes.dub.episodeCount
+      providerId:PROVIDER_ID,
+      anilistId:Number(canonicalId),
+      animeId:String(anime.id),
+      title:String(anime.title||anime.id),
+      posterUrl:anime.coverUrl||null,
+      subEpisodes:subKnown?subRows.length:null,
+      dubEpisodes:dubKnown?dubRows.length:null,
+      availabilityKnown:{sub:subKnown,dub:dubKnown},
+      episodesByMode:{
+        sub:subKnown?catalogueRows(subRows):[],
+        dub:dubKnown?catalogueRows(dubRows):[]
+      }
     };
-  } catch (error) {
-    console.warn('[KickAssAnime] catalogue unavailable: ' + (error && error.message || error));
+  }catch(error){
+    console.warn('[KickAssAnime] catalogue unavailable: '+(error&&error.message||error));
     return null;
   }
 }
