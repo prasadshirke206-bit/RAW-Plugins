@@ -277,9 +277,13 @@ function kaaPosterUrl(hit,base){
   var value=hit&&hit.poster&&(hit.poster.hq||hit.poster.sm);
   if(!value)return null;
   var raw=String(value).trim();
-  if(/^https?:\\/\\//i.test(raw))return raw;
+  if(raw.indexOf('https://')===0||raw.indexOf('http://')===0)return raw;
   if(raw.charAt(0)==='/')return rawAbsolute(base,raw);
-  raw=raw.replace(/^image\\/poster\\//i,'').replace(/\\.(?:webp|jpe?g)$/i,'');
+  raw=raw.split('/').filter(Boolean).pop()||raw;
+  var lower=raw.toLowerCase();
+  ['.webp','.jpeg','.jpg'].forEach(function(suffix){
+    if(lower.endsWith(suffix)){raw=raw.slice(0,-suffix.length);lower=raw.toLowerCase();}
+  });
   return rawAbsolute(base,'/image/poster/'+encodeURIComponent(raw)+'.webp');
 }
 function kaaToAnime(hit,base){var slug=String(hit.slug||'');return {id:slug,title:String(hit.title_en||hit.title||slug),matchTitles:[hit.title_en,hit.title,slug].filter(Boolean),coverUrl:kaaPosterUrl(hit,base),year:hit.year,raw:hit,base:base};}
