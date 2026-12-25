@@ -1,5 +1,5 @@
 /**
- * 7Movies Provider Plugin for Euthopiar / Universal Streaming Architecture
+ * 7Movies Provider Plugin
  *
  * High-speed parallel aggregator for 7movies.ws combining direct multi-GB
  * Google CDN download endpoints (/api/downloads) with parallel adaptive HLS
@@ -9,7 +9,8 @@
 /* =========================================================================
    CONFIG BLOCK: If site changes domain, update ONLY the URLs in this block.
    ========================================================================= */
-var BASE_URL = 'https://7movies.ws';
+var BASE_URL = 'https://7movies.mn';
+var FALLBACK_BASE_URLS = ['https://7movies.mn', 'https://7movies.la', 'https://7movies.ws'];
 var DOWNLOADS_API = BASE_URL + '/api/downloads';
 var VIDBOLT_BASE = 'https://vidbolt.xyz';
 var PUNKFLIX_BASE = 'https://punkflix.net';
@@ -72,13 +73,53 @@ var LANGUAGE_MAP = {
     'ar': { name: 'Arabic', tag: 'ARA', code: 'ar' },
     'ara': { name: 'Arabic', tag: 'ARA', code: 'ar' },
     'arabic': { name: 'Arabic', tag: 'ARA', code: 'ar' },
+    'bn': { name: 'Bengali', tag: 'BEN', code: 'bn' },
+    'ben': { name: 'Bengali', tag: 'BEN', code: 'bn' },
+    'bengali': { name: 'Bengali', tag: 'BEN', code: 'bn' },
+    'mr': { name: 'Marathi', tag: 'MAR', code: 'mr' },
+    'mar': { name: 'Marathi', tag: 'MAR', code: 'mr' },
+    'marathi': { name: 'Marathi', tag: 'MAR', code: 'mr' },
+    'pa': { name: 'Punjabi', tag: 'PAN', code: 'pa' },
+    'pan': { name: 'Punjabi', tag: 'PAN', code: 'pa' },
+    'punjabi': { name: 'Punjabi', tag: 'PAN', code: 'pa' },
+    'ku': { name: 'Kurdish', tag: 'KUR', code: 'ku' },
+    'kur': { name: 'Kurdish', tag: 'KUR', code: 'ku' },
+    'kurdish': { name: 'Kurdish', tag: 'KUR', code: 'ku' },
+    'id': { name: 'Indonesian', tag: 'IND', code: 'id' },
+    'indonesian': { name: 'Indonesian', tag: 'IND', code: 'id' },
+    'tr': { name: 'Turkish', tag: 'TUR', code: 'tr' },
+    'turkish': { name: 'Turkish', tag: 'TUR', code: 'tr' },
+    'vi': { name: 'Vietnamese', tag: 'VIE', code: 'vi' },
+    'vietnamese': { name: 'Vietnamese', tag: 'VIE', code: 'vi' },
+    'th': { name: 'Thai', tag: 'THA', code: 'th' },
+    'thai': { name: 'Thai', tag: 'THA', code: 'th' },
+    'pl': { name: 'Polish', tag: 'POL', code: 'pl' },
+    'polish': { name: 'Polish', tag: 'POL', code: 'pl' },
+    'fa': { name: 'Persian', tag: 'PER', code: 'fa' },
+    'persian': { name: 'Persian', tag: 'PER', code: 'fa' },
+    'nl': { name: 'Dutch', tag: 'DUT', code: 'nl' },
+    'dutch': { name: 'Dutch', tag: 'DUT', code: 'nl' },
+    'sv': { name: 'Swedish', tag: 'SWE', code: 'sv' },
+    'swedish': { name: 'Swedish', tag: 'SWE', code: 'sv' },
+    'uk': { name: 'Ukrainian', tag: 'UKR', code: 'uk' },
+    'ukrainian': { name: 'Ukrainian', tag: 'UKR', code: 'uk' },
+    'ro': { name: 'Romanian', tag: 'RON', code: 'ro' },
+    'romanian': { name: 'Romanian', tag: 'RON', code: 'ro' },
     'multi': { name: 'Multi', tag: 'MULTI', code: 'multi' }
 };
 
 function getLanguageInfo(code) {
     if (!code) return { name: 'English', tag: 'ENG', code: 'en' };
     var lower = String(code).toLowerCase().trim();
+    if (lower === 'original' || lower.indexOf('original') >= 0 || lower === 'und') {
+        return { name: 'English', tag: 'ENG', code: 'en' };
+    }
     if (LANGUAGE_MAP[lower]) return LANGUAGE_MAP[lower];
+    var baseWord = lower.split(/[\s\-_()\/]+/)[0];
+    if (LANGUAGE_MAP[baseWord]) return LANGUAGE_MAP[baseWord];
+    for (var k in LANGUAGE_MAP) {
+        if (k.length >= 4 && lower.indexOf(k) >= 0) return LANGUAGE_MAP[k];
+    }
     var clean = lower.charAt(0).toUpperCase() + lower.slice(1);
     return {
         name: clean,
@@ -95,34 +136,50 @@ function resolveRowLanguage(languages, fileText, fallbackLang) {
         list = languages.split(/[,+/|]+/).map(function(x) { return x.trim(); }).filter(Boolean);
     }
     if (list.length > 1) {
-        var mapped = list.map(function(l) { return getLanguageInfo(l); });
-        var tags = mapped.map(function(m) { return m.tag; });
-        var names = mapped.map(function(m) { return m.name; });
+        var tags = [];
+        var names = [];
+        for (var i = 0; i < list.length; i++) {
+            var m = getLanguageInfo(list[i]);
+            if (tags.indexOf(m.tag) === -1) tags.push(m.tag);
+            if (names.indexOf(m.name) === -1) names.push(m.name);
+        }
         return {
             isMulti: true,
             name: names.join(' + '),
-            tag: tags.join(' + '),
-            code: mapped[0].code
+            tag: 'MULTI',
+            code: 'multi',
+            badge: '[MULTI] [' + tags.join(' · ') + ']'
         };
     }
     if (list.length === 1) {
         var info = getLanguageInfo(list[0]);
-        return { isMulti: info.code === 'multi', name: info.name, tag: info.tag, code: info.code };
+        return { isMulti: info.code === 'multi', name: info.name, tag: info.tag, code: info.code, badge: '[' + info.tag + ']' };
     }
     var txt = String(fileText || '').toLowerCase();
     if (/\bmulti\b|\bdual[- ]audio\b/i.test(txt)) {
-        return { isMulti: true, name: 'Multi Audio', tag: 'MULTI', code: 'multi' };
+        return { isMulti: true, name: 'Multi Audio', tag: 'MULTI', code: 'multi', badge: '[MULTI]' };
     }
     if (/\bhindi\b/i.test(txt)) {
-        return { isMulti: false, name: 'Hindi', tag: 'HIN', code: 'hi' };
+        return { isMulti: false, name: 'Hindi', tag: 'HIN', code: 'hi', badge: '[HIN]' };
     }
     var fb = getLanguageInfo(fallbackLang || 'en');
-    return { isMulti: false, name: fb.name, tag: fb.tag, code: fb.code };
+    return { isMulti: false, name: fb.name, tag: fb.tag, code: fb.code, badge: '[' + fb.tag + ']' };
 }
 
 function normalizeQualityLabel(raw) {
     var q = String(raw || '').trim();
     if (!q) return 'Auto';
+    var dimMatch = q.match(/(\d{3,4})\s*[xX×]\s*(\d{3,4})/);
+    if (dimMatch) {
+        var w = parseInt(dimMatch[1], 10) || 0;
+        var h = parseInt(dimMatch[2], 10) || 0;
+        if (w >= 3200 || h >= 2000) return '4K 2160p';
+        if (w >= 2400 || h >= 1300) return '1440p';
+        if (w >= 1700 || h >= 900) return '1080p';
+        if (w >= 1100 || h >= 600) return '720p';
+        if (h >= 400) return '480p';
+        return '360p';
+    }
     if (/2160|4k|uhd/i.test(q)) return '4K 2160p';
     if (/1440|2k/i.test(q)) return '1440p';
     if (/1080/i.test(q)) return '1080p';
@@ -245,16 +302,121 @@ function buildTitlePrefix(mediaType, meta, season, episode) {
     return meta.title + (meta.year ? ' (' + meta.year + ')' : '');
 }
 
+async function analyzeCloudStreamHealth(streamUrl) {
+    if (!streamUrl || typeof streamUrl !== 'string' || !/^https?:\/\//i.test(streamUrl)) return false;
+    if (/\.zip(?:$|\?)|negn6f/i.test(streamUrl)) return false;
+    try {
+        var reqOpts = {
+            method: 'GET',
+            headers: { 'User-Agent': USER_AGENT, 'Range': 'bytes=0-63' },
+            redirect: 'follow'
+        };
+        var res = await fetchWithTimeout(streamUrl, reqOpts, 2800);
+        if (res && res.status === 429) {
+            try { if (res.body && typeof res.body.cancel === 'function') res.body.cancel(); } catch (_) {}
+            await new Promise(function(r) { setTimeout(r, 350); });
+            res = await fetchWithTimeout(streamUrl, reqOpts, 2800);
+        }
+        try { if (res && res.body && typeof res.body.cancel === 'function') res.body.cancel(); } catch (_) {}
+        if (!res || res.status < 200 || res.status >= 400) return false;
+        var ct = (res.headers && (res.headers.get('content-type') || res.headers.get('Content-Type'))) || '';
+        var lowerCt = ct.toLowerCase();
+        if (lowerCt.indexOf('application/zip') >= 0 || lowerCt.indexOf('application/x-zip') >= 0 || lowerCt.indexOf('application/x-rar') >= 0) return false;
+        if (lowerCt.indexOf('text/') >= 0 || lowerCt.indexOf('application/json') >= 0) return false;
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+function firstHlsEntry(m3u) {
+    var lines = String(m3u || '').split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (line && line.charAt(0) !== '#') return line;
+    }
+    return null;
+}
+
+function resolveHlsUri(entry, baseUrl) {
+    var e = String(entry || '').trim();
+    if (!e) return '';
+    if (/^https?:\/\//i.test(e)) return e;
+    var b = String(baseUrl || '').trim();
+    var m = b.match(/^(https?:\/\/[^\/?#]+)(\/[^?#]*)?/i);
+    if (!m) return e;
+    var origin = m[1];
+    if (e.indexOf('//') === 0) {
+        var proto = origin.indexOf('https:') === 0 ? 'https:' : 'http:';
+        return proto + e;
+    }
+    if (e.charAt(0) === '/') return origin + e;
+    var path = m[2] || '/';
+    var lastSlash = path.lastIndexOf('/');
+    var dir = lastSlash >= 0 ? path.slice(0, lastSlash + 1) : '/';
+    return origin + dir + e;
+}
+
+async function isPunkflixStreamPlayable(st) {
+    try {
+        var hdrs = Object.assign({ 'User-Agent': USER_AGENT }, st.headers || {});
+        if (st.format === 'hls' || st.type === 'm3u8') {
+            var r = await fetchWithTimeout(st.url, { headers: hdrs }, 2800);
+            if (!r || r.status < 200 || r.status >= 400) return false;
+            var txt = await r.text();
+            if (txt.indexOf('#EXTM3U') === -1) return false;
+            var nextEntry = firstHlsEntry(txt);
+            if (!nextEntry) return false;
+            var nextUrl = resolveHlsUri(nextEntry, r.url || st.url);
+            if (txt.indexOf('#EXT-X-STREAM-INF') >= 0) {
+                var vr = await fetchWithTimeout(nextUrl, { headers: hdrs }, 2800);
+                if (!vr || vr.status < 200 || vr.status >= 400) return false;
+                var vTxt = await vr.text();
+                if (vTxt.indexOf('#EXTM3U') === -1) return false;
+                var segEntry = firstHlsEntry(vTxt);
+                if (!segEntry) return false;
+                nextUrl = resolveHlsUri(segEntry, vr.url || nextUrl);
+            }
+            var segHdrs = Object.assign({}, hdrs, { 'Range': 'bytes=0-127' });
+            var sr = await fetchWithTimeout(nextUrl, { headers: segHdrs }, 2800);
+            try { if (sr && sr.body && typeof sr.body.cancel === 'function') sr.body.cancel(); } catch (_) {}
+            if (!sr || sr.status < 200 || sr.status >= 400) return false;
+            var sct = (sr.headers.get('content-type') || '').toLowerCase();
+            return sct.indexOf('text/html') === -1 && sct.indexOf('application/json') === -1;
+        }
+        hdrs['Range'] = 'bytes=0-127';
+        var dr = await fetchWithTimeout(st.url, { headers: hdrs }, 2800);
+        try { if (dr && dr.body && typeof dr.body.cancel === 'function') dr.body.cancel(); } catch (_) {}
+        if (!dr || dr.status < 200 || dr.status >= 400) return false;
+        var ct = (dr.headers.get('content-type') || '').toLowerCase();
+        return ct.indexOf('text/html') === -1 && ct.indexOf('application/json') === -1;
+    } catch (_) {
+        return false;
+    }
+}
+
 async function query7MoviesDownloads(tmdbId, mediaType, season, episode, meta) {
     var streams = [];
     try {
-        var qUrl = mediaType === 'movie'
-            ? (DOWNLOADS_API + '?type=movie&id=' + encodeURIComponent(tmdbId))
-            : (DOWNLOADS_API + '?type=tv&id=' + encodeURIComponent(tmdbId) + '&season=' + (season || 1) + '&episode=' + (episode || 1));
+        var tail = mediaType === 'movie'
+            ? ('/api/downloads?type=movie&id=' + encodeURIComponent(tmdbId))
+            : ('/api/downloads?type=tv&id=' + encodeURIComponent(tmdbId) + '&season=' + (season || 1) + '&episode=' + (episode || 1));
 
-        var res = await fetchWithTimeout(qUrl, { headers: DEFAULT_HEADERS }, 2500);
-        if (!res.ok) return streams;
-        var data = await res.json();
+        var data = null;
+        var activeBase = BASE_URL;
+        for (var b = 0; b < FALLBACK_BASE_URLS.length; b++) {
+            var candBase = FALLBACK_BASE_URLS[b];
+            try {
+                var res = await fetchWithTimeout(candBase + tail, {
+                    headers: { 'User-Agent': USER_AGENT, 'Referer': candBase + '/', 'Origin': candBase }
+                }, 5500);
+                if (res && res.ok) {
+                    data = await res.json();
+                    activeBase = candBase;
+                    break;
+                }
+            } catch (_) {}
+        }
         var rows = Array.isArray(data && data.rows) ? data.rows : [];
         if (rows.length === 0) return streams;
 
@@ -264,14 +426,13 @@ async function query7MoviesDownloads(tmdbId, mediaType, season, episode, meta) {
         });
         var candidateRows = nonCamRows.length > 0 ? nonCamRows : rows.filter(function(r) { return r && r.token; });
 
-        // Rank distinct quality tiers cleanly so resolution completes well under 3.5s
         var tierMap = new Map();
         for (var i = 0; i < candidateRows.length; i++) {
             var row = candidateRows[i];
             var qLabel = normalizeQualityLabel(row.quality || row.file);
             var tech = extractMediaTags(row.file, row.tags);
             var langResolved = resolveRowLanguage(row.languages, row.file, meta.originalLanguage);
-            var tierKey = qLabel + '|' + (langResolved.isMulti ? 'multi' : langResolved.code);
+            var tierKey = qLabel + '|' + (langResolved.isMulti ? 'multi' : langResolved.code) + '|' + (tech.sourceType || '') + '|' + (tech.codec || '');
 
             var score = qualityScore(qLabel) * 10 + tech.tags.length * 15 + (tech.sourceType === 'REMUX' ? 20 : (tech.sourceType === 'BluRay' ? 12 : 5));
             var existing = tierMap.get(tierKey);
@@ -284,18 +445,31 @@ async function query7MoviesDownloads(tmdbId, mediaType, season, episode, meta) {
             return b.score - a.score;
         }).slice(0, 4);
 
+        var dlStartTime = Date.now();
         var titlePrefix = buildTitlePrefix(mediaType, meta, season, episode);
-        var resolvePromises = selected.map(async function(item) {
+        async function resolveSingleToken(item) {
             try {
-                var fileRes = await fetchWithTimeout(BASE_URL + '/api/downloads/file?t=' + encodeURIComponent(item.row.token), {
-                    headers: DEFAULT_HEADERS,
-                    redirect: 'manual'
-                }, 2400);
-
+                if (Date.now() - dlStartTime > 6500) return null;
                 var directUrl = null;
-                if (fileRes.status === 301 || fileRes.status === 302 || fileRes.status === 307 || fileRes.status === 308) {
+                var tokPath = '/api/downloads/file?t=' + encodeURIComponent(item.row.token);
+                var tokHdrs = { 'User-Agent': USER_AGENT, 'Referer': activeBase + '/', 'Origin': activeBase };
+                var fileRes = await fetchWithTimeout(activeBase + tokPath, { headers: tokHdrs, redirect: 'manual' }, 2800);
+                if (fileRes.status === 429 && (Date.now() - dlStartTime < 5500)) {
+                    await new Promise(function(r) { setTimeout(r, 250); });
+                    fileRes = await fetchWithTimeout(activeBase + tokPath, { headers: tokHdrs, redirect: 'manual' }, 2800);
+                }
+                if (fileRes && fileRes.status >= 500 && FALLBACK_BASE_URLS.length > 1) {
+                    var altBase = FALLBACK_BASE_URLS.find(function(b) { return b !== activeBase; });
+                    if (altBase) {
+                        fileRes = await fetchWithTimeout(altBase + tokPath, {
+                            headers: { 'User-Agent': USER_AGENT, 'Referer': altBase + '/', 'Origin': altBase },
+                            redirect: 'manual'
+                        }, 2800);
+                    }
+                }
+                if (fileRes && (fileRes.status === 301 || fileRes.status === 302 || fileRes.status === 307 || fileRes.status === 308)) {
                     directUrl = fileRes.headers.get('location');
-                } else if (fileRes.ok) {
+                } else if (fileRes && fileRes.ok) {
                     var ct = (fileRes.headers.get('content-type') || '').toLowerCase();
                     if (ct.indexOf('json') >= 0) {
                         var fj = await fileRes.json();
@@ -303,6 +477,7 @@ async function query7MoviesDownloads(tmdbId, mediaType, season, episode, meta) {
                     }
                 }
                 if (!directUrl || typeof directUrl !== 'string' || directUrl.indexOf('http') !== 0) return null;
+                if (!(await analyzeCloudStreamHealth(directUrl))) return null;
 
                 var fileStr = String(item.row.file || '');
                 var isMkv = /\.mkv(?:\?|$)/i.test(fileStr) || /\.mkv(?:\?|$)/i.test(directUrl);
@@ -311,11 +486,15 @@ async function query7MoviesDownloads(tmdbId, mediaType, season, episode, meta) {
                 var subSrv = item.row.source ? String(item.row.source) : 'Google CDN';
                 var techSuffix = item.tech.tags.length > 0 ? (' [' + item.tech.tags.join(' · ') + ']') : '';
                 var sizeStr = item.row.size ? String(item.row.size) : '';
+                var langBadge = item.lang.badge || ('[' + item.lang.tag + ']');
+                var matchRawTitle = (mediaType !== 'movie')
+                    ? (fileStr && /s\d{1,2}e\d{1,2}/i.test(fileStr) ? fileStr : (titlePrefix + ' ' + fileStr))
+                    : (fileStr && meta.year && fileStr.indexOf(meta.year) >= 0 ? fileStr : (titlePrefix + ' ' + fileStr));
 
                 return {
-                    name: '7Movies | Cloud › ' + subSrv + ' • ' + item.lang.name + ' [' + item.lang.tag + '] (' + item.qLabel + ')' + techSuffix,
-                    title: titlePrefix + ' [' + item.lang.tag + '] - 7Movies Cloud (' + subSrv + ') [' + item.qLabel + ']' + techSuffix + (sizeStr ? ' (' + sizeStr + ')' : ''),
-                    rawTitle: fileStr || (titlePrefix + ' ' + item.qLabel),
+                    name: '7Movies | Cloud › ' + subSrv + ' • ' + item.lang.name + ' ' + langBadge + ' (' + item.qLabel + ')' + techSuffix,
+                    title: titlePrefix + ' ' + langBadge + ' - 7Movies Cloud (' + subSrv + ') [' + item.qLabel + ']' + techSuffix + (sizeStr ? ' (' + sizeStr + ')' : ''),
+                    rawTitle: matchRawTitle.trim() || (titlePrefix + ' ' + item.qLabel),
                     description: [streamTypeLabel, item.qLabel, sizeStr, item.lang.name].concat(item.tech.tags).filter(Boolean).join(' • '),
                     url: directUrl,
                     quality: item.qLabel,
@@ -333,24 +512,27 @@ async function query7MoviesDownloads(tmdbId, mediaType, season, episode, meta) {
                         isMulti: item.lang.isMulti,
                         primary: item.lang.name,
                         tag: item.lang.tag,
-                        badge: '[' + item.lang.tag + ']'
+                        badge: langBadge
                     },
                     hdrType: item.tech.hdrType,
                     codec: item.tech.codec,
                     audioFormat: item.tech.audioFormat,
                     sourceType: item.tech.sourceType,
                     tags: item.tech.tags,
-                    // Direct Google CDN links fail with Referer/Origin headers on some nodes
                     headers: { 'User-Agent': USER_AGENT }
                 };
             } catch (err) {
                 return null;
             }
-        });
+        }
 
-        var resolved = await Promise.all(resolvePromises);
-        for (var r = 0; r < resolved.length; r++) {
-            if (resolved[r]) streams.push(resolved[r]);
+        // Process at concurrency 2 to avoid HTTP 429 bursts on 7movies /api/downloads/file
+        for (var idx = 0; idx < selected.length; idx += 2) {
+            var chunk = selected.slice(idx, idx + 2);
+            var resolved = await Promise.all(chunk.map(resolveSingleToken));
+            for (var r = 0; r < resolved.length; r++) {
+                if (resolved[r]) streams.push(resolved[r]);
+            }
         }
     } catch (e) {}
     return streams;
@@ -378,7 +560,7 @@ async function queryVidbolt(tmdbId, mediaType, season, episode, meta) {
         try {
             var res = await fetchWithTimeout(VIDBOLT_BASE + '/api/resolve?' + queryPath + '&only=' + srv, {
                 headers: headers
-            }, 2300);
+            }, 2000);
             if (!res.ok) return;
             var data = await res.json();
             var streamObj = data && data.stream;
@@ -469,7 +651,7 @@ async function queryPunkflix(tmdbId, mediaType, season, episode, meta) {
             ? (PUNKFLIX_BASE + '/movie/' + tmdbId + '.json')
             : (PUNKFLIX_BASE + '/tv/' + tmdbId + '/' + (season || 1) + '/' + (episode || 1) + '.json');
 
-        var res = await fetchWithTimeout(url, { headers: headers }, 2300);
+        var res = await fetchWithTimeout(url, { headers: headers }, 7500);
         if (!res.ok) return { streams: streams, subtitles: subtitles };
         var data = await res.json();
         if (!data) return { streams: streams, subtitles: subtitles };
@@ -478,38 +660,132 @@ async function queryPunkflix(tmdbId, mediaType, season, episode, meta) {
             for (var j = 0; j < data.subtitles.length; j++) {
                 var sub = data.subtitles[j];
                 if (sub && sub.url) {
-                    var sLabel = sub.label || sub.lang || 'English';
-                    subtitles.push({ url: sub.url, language: sLabel, lang: sLabel, name: sLabel, headers: headers });
+                    var sInfo = getLanguageInfo(sub.language || sub.lang || 'en');
+                    var sLabel = sub.title ? (sInfo.name + ' (' + sub.title + ')') : (sub.label || sInfo.name);
+                    subtitles.push({ url: sub.url, language: sInfo.name, lang: sInfo.name, name: sLabel, headers: headers });
                 }
             }
         }
 
-        var list = Array.isArray(data.streams) ? data.streams : (Array.isArray(data.sources) ? data.sources : []);
-        var titlePrefix = buildTitlePrefix(mediaType, meta, season, episode);
-        var seen = new Set();
+        var isMulti = false;
+        var audioLang = null;
+        var multiTokens = [];
+        if (Array.isArray(data.audio) && data.audio.length > 1) {
+            isMulti = true;
+            var distinctSet = new Set();
+            for (var aIdx = 0; aIdx < data.audio.length; aIdx++) {
+                var l = data.audio[aIdx] && data.audio[aIdx].language;
+                if (l && l !== 'und') distinctSet.add(getLanguageInfo(l).tag);
+            }
+            multiTokens = Array.from(distinctSet);
+        } else if (Array.isArray(data.audio) && data.audio.length === 1) {
+            var aud = data.audio[0];
+            if (aud && aud.language && aud.language !== 'und') audioLang = aud.language;
+        }
 
+        var langInfo, tagString;
+        if (isMulti) {
+            langInfo = { name: 'Multi', tag: 'MULTI', code: 'multi' };
+            tagString = multiTokens.length > 0 ? ('[MULTI] [' + multiTokens.join(' · ') + ']') : '[MULTI]';
+        } else if (audioLang) {
+            langInfo = getLanguageInfo(audioLang);
+            tagString = '[' + langInfo.tag + ']';
+        } else {
+            langInfo = getLanguageInfo(meta.originalLanguage);
+            tagString = '[' + langInfo.tag + ']';
+        }
+
+        var titlePrefix = buildTitlePrefix(mediaType, meta, season, episode);
+        var rawQuality = (data.quality && data.quality.resolution) ? data.quality.resolution : '1080p';
+        var qualityLabel = normalizeQualityLabel(rawQuality);
+        var techText = [data.filename, data.title, data.quality && data.quality.source, data.video && data.video.codec, data.video && data.video.hdr].filter(Boolean).join(' ');
+        var tech = extractMediaTags(techText);
+        var techSuffix = tech.tags.length > 0 ? (' [' + tech.tags.join(' · ') + ']') : '';
+
+        var seen = new Set();
+        if (data.stream && data.stream.hls && !seen.has(data.stream.hls)) {
+            seen.add(data.stream.hls);
+            streams.push({
+                name: '7Movies | Cinezo › Jennifer • ' + langInfo.name + ' ' + tagString + ' (' + qualityLabel + ')' + techSuffix,
+                title: titlePrefix + ' ' + tagString + ' - 7Movies Cinezo Jennifer [' + qualityLabel + ']' + techSuffix,
+                rawTitle: data.filename || (titlePrefix + ' ' + qualityLabel + ' ' + tagString),
+                description: ['Adaptive HLS', qualityLabel, langInfo.name].concat(tech.tags).join(' • '),
+                url: data.stream.hls,
+                quality: qualityLabel,
+                isAdaptive: true,
+                streamType: 'Adaptive HLS',
+                size: mediaType === 'movie' ? '2.0 GB' : '750 MB',
+                type: 'm3u8',
+                format: 'hls',
+                container: 'hls',
+                provider: '7movies',
+                server: 'Cinezo',
+                subServer: 'Jennifer',
+                language: langInfo.code,
+                audio: { isMulti: isMulti, primary: langInfo.name, tag: langInfo.tag, badge: tagString },
+                hdrType: tech.hdrType,
+                codec: tech.codec,
+                audioFormat: tech.audioFormat,
+                sourceType: tech.sourceType,
+                tags: tech.tags,
+                headers: headers
+            });
+        }
+
+        var directFileUrl = (data.stream && (data.stream.remux || data.stream.original || data.stream.direct)) || data.directUrl || '';
+        if (directFileUrl && !seen.has(directFileUrl)) {
+            seen.add(directFileUrl);
+            var isMkvFile = String(data.container || '').toLowerCase() === 'mkv' || directFileUrl.toLowerCase().indexOf('.mkv') >= 0;
+            streams.push({
+                name: '7Movies | Cinezo › Direct • ' + langInfo.name + ' ' + tagString + ' (' + qualityLabel + ')' + techSuffix,
+                title: titlePrefix + ' ' + tagString + ' - 7Movies Cinezo Direct [' + qualityLabel + ']' + techSuffix,
+                rawTitle: data.filename || (titlePrefix + ' ' + qualityLabel + ' ' + tagString),
+                description: [isMkvFile ? 'Direct MKV' : 'Direct MP4', qualityLabel, langInfo.name].concat(tech.tags).join(' • '),
+                url: directFileUrl,
+                quality: qualityLabel,
+                isAdaptive: false,
+                streamType: isMkvFile ? 'Direct MKV' : 'Direct MP4',
+                size: mediaType === 'movie' ? '2.2 GB' : '850 MB',
+                type: isMkvFile ? 'mkv' : 'mp4',
+                format: isMkvFile ? 'mkv' : 'mp4',
+                container: isMkvFile ? 'mkv' : 'mp4',
+                provider: '7movies',
+                server: 'Cinezo',
+                subServer: 'Direct',
+                language: langInfo.code,
+                audio: { isMulti: isMulti, primary: langInfo.name, tag: langInfo.tag, badge: tagString },
+                hdrType: tech.hdrType,
+                codec: tech.codec,
+                audioFormat: tech.audioFormat,
+                sourceType: tech.sourceType,
+                tags: tech.tags,
+                headers: headers
+            });
+        }
+
+        var list = Array.isArray(data.streams) ? data.streams : (Array.isArray(data.sources) ? data.sources : []);
         for (var i = 0; i < list.length; i++) {
             var item = list[i];
             if (!item || !item.url || seen.has(item.url)) continue;
             seen.add(item.url);
 
-            var langInfo = item.language ? getLanguageInfo(item.language) : getLanguageInfo(meta.originalLanguage);
-            var qualityLabel = normalizeQualityLabel(item.quality || item.resolution || '1080p');
+            var lInfo = item.language ? getLanguageInfo(item.language) : getLanguageInfo(meta.originalLanguage);
+            var qLbl = normalizeQualityLabel(item.quality || item.resolution || '1080p');
             var srv = item.server || item.label || 'Cinezo';
             var subServerLabel = String(srv);
             var isHls = item.type === 'hls' || item.url.indexOf('.m3u8') >= 0;
-            var isAdaptive = isHls && (qualityLabel === 'Auto' || item.url.toLowerCase().indexOf('master') >= 0);
+            var isAdaptive = isHls && (qLbl === 'Auto' || item.url.toLowerCase().indexOf('master') >= 0);
             var streamTypeLabel = isAdaptive ? 'Adaptive HLS' : (isHls ? 'HLS' : 'Direct MP4');
-            var tech = extractMediaTags([item.quality, item.label, item.title, item.url].filter(Boolean).join(' '));
-            var techSuffix = tech.tags.length > 0 ? (' [' + tech.tags.join(' · ') + ']') : '';
+            var iTech = extractMediaTags([item.quality, item.label, item.title, item.url].filter(Boolean).join(' '));
+            var iTechSuffix = iTech.tags.length > 0 ? (' [' + iTech.tags.join(' · ') + ']') : '';
 
             streams.push({
-                name: '7Movies | Cinezo › ' + subServerLabel + ' • ' + langInfo.name + ' [' + langInfo.tag + '] (' + qualityLabel + ')' + techSuffix,
-                title: titlePrefix + ' [' + langInfo.tag + '] - 7Movies Cinezo ' + subServerLabel + ' [' + qualityLabel + ']' + techSuffix,
-                rawTitle: titlePrefix + ' ' + qualityLabel + ' [' + langInfo.tag + ']',
-                description: [streamTypeLabel, qualityLabel, langInfo.name].concat(tech.tags).join(' • '),
+                name: '7Movies | Cinezo › ' + subServerLabel + ' • ' + lInfo.name + ' [' + lInfo.tag + '] (' + qLbl + ')' + iTechSuffix,
+                title: titlePrefix + ' [' + lInfo.tag + '] - 7Movies Cinezo ' + subServerLabel + ' [' + qLbl + ']' + iTechSuffix,
+                rawTitle: titlePrefix + ' ' + qLbl + ' [' + lInfo.tag + ']',
+                description: [streamTypeLabel, qLbl, lInfo.name].concat(iTech.tags).join(' • '),
                 url: item.url,
-                quality: qualityLabel,
+                quality: qLbl,
                 isAdaptive: isAdaptive,
                 streamType: streamTypeLabel,
                 size: item.size || (mediaType === 'movie' ? '1.8 GB' : '650 MB'),
@@ -519,22 +795,25 @@ async function queryPunkflix(tmdbId, mediaType, season, episode, meta) {
                 provider: '7movies',
                 server: 'Cinezo',
                 subServer: subServerLabel,
-                language: langInfo.code,
-                audio: {
-                    isMulti: langInfo.code === 'multi',
-                    primary: langInfo.name,
-                    tag: langInfo.tag,
-                    badge: '[' + langInfo.tag + ']'
-                },
-                hdrType: tech.hdrType,
-                codec: tech.codec,
-                audioFormat: tech.audioFormat,
-                sourceType: tech.sourceType,
-                tags: tech.tags,
+                language: lInfo.code,
+                audio: { isMulti: lInfo.code === 'multi', primary: lInfo.name, tag: lInfo.tag, badge: '[' + lInfo.tag + ']' },
+                hdrType: iTech.hdrType,
+                codec: iTech.codec,
+                audioFormat: iTech.audioFormat,
+                sourceType: iTech.sourceType,
+                tags: iTech.tags,
                 headers: headers
             });
         }
     } catch (e) {}
+    if (streams.length > 0) {
+        var pChecks = await Promise.allSettled(streams.map(isPunkflixStreamPlayable));
+        var healthy = [];
+        for (var pk = 0; pk < streams.length; pk++) {
+            if (pChecks[pk].status === 'fulfilled' && pChecks[pk].value) healthy.push(streams[pk]);
+        }
+        streams = healthy;
+    }
     return { streams: streams, subtitles: subtitles };
 }
 
@@ -569,13 +848,14 @@ async function getStreams(tmdbId, mediaType, season, episode, extraArgs) {
     if (!tmdbId) return [];
 
     try {
+        var preSubsPromise = queryVdrkSubtitles(tmdbId, mediaType, season, episode);
         var meta = await resolveMetadata(tmdbId, mediaType, extraArgs);
 
         var results = await Promise.allSettled([
             query7MoviesDownloads(tmdbId, mediaType, season, episode, meta),
             queryVidbolt(tmdbId, mediaType, season, episode, meta),
             queryPunkflix(tmdbId, mediaType, season, episode, meta),
-            queryVdrkSubtitles(tmdbId, mediaType, season, episode)
+            preSubsPromise
         ]);
 
         var allStreams = [];
