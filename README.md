@@ -21,7 +21,7 @@ Manga and novels use a separate content-provider contract in content-manifest.js
 
 ## Movie and TV catalogue
 
-The Movie/TV catalogue is declared in `manifest.json`: 1TamilMV, 4KHDHub, 7Movies, Bingr, Bollyflix, Cinevood, FMovies, Freekz, HDHub4u, Movy, NetMirror (Net77), RACZ, UHDMovies and VegaMovies. RAW Android reads this manifest dynamically; each provider script is downloaded and cached by its declared version. A manifest entry makes a provider available to the app, but does not guarantee upstream availability or real-device playback.
+The Movie/TV catalogue is declared in `manifest.json`: 1TamilMV, 4KHDHub, 7Movies, Bingr, Bollyflix, Cinevood, FMovies, Freekz, HDHub4u, Movy, NetMirror (Net77), NetOut, RACZ, UHDMovies and VegaMovies. RAW Android reads this manifest dynamically; each provider script is downloaded and cached by its declared version. A manifest entry makes a provider available to the app, but does not guarantee upstream availability or real-device playback.
 
 ## Anime catalogue — GitHub QuickJS providers
 
