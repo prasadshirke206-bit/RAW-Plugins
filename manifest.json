@@ -1,7 +1,7 @@
 {
   "name": "RAW-Plugins",
   "id": "raw-plugins",
-  "version": "1.14.6",
+  "version": "1.14.7",
   "manifestVersion": 1,
   "description": "Official JavaScript provider repository for RAW movies, TV and AniList-mapped anime, with separate content-provider contracts planned for reading sources.",
   "app": {
@@ -624,6 +624,32 @@
         "m3u8",
         "mp4",
         "mpd"
+      ],
+      "contentLanguage": [
+        "en",
+        "hi",
+        "de",
+        "fr",
+        "es",
+        "multi"
+      ]
+    },
+    {
+      "id": "netout",
+      "name": "NetOut",
+      "description": "Movie and TV stream discovery across regional source servers with verified media and subtitle metadata.",
+      "version": "1.0.0",
+      "author": "RAW Plugins",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/movie-tv/netout.js",
+      "enabled": true,
+      "hasSettings": false,
+      "formats": [
+        "mp4",
+        "m3u8"
       ],
       "contentLanguage": [
         "en",
