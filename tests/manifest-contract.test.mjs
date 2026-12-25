@@ -74,7 +74,7 @@ test("all declared provider scripts parse as JavaScript and expose getStreams", 
 
 test("new Movie/TV providers are present and enabled", () => {
   const providers = new Map(manifest.providers.map((provider) => [provider.id, provider]));
-  for (const id of ["1tamilmv", "7movies", "fmovies", "racz"]) {
+  for (const id of ["1tamilmv", "7movies", "fmovies", "racz", "netout"]) {
     const provider = providers.get(id);
     assert.ok(provider, `provider is not registered: ${id}`);
     assert.equal(provider.enabled, true, `provider is not enabled: ${id}`);
